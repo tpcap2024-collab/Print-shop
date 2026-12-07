@@ -1,80 +1,68 @@
-'use strict';
-const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
-const {DatabaseSync}=require('node:sqlite');
-const prod=process.env.NODE_ENV==='production'||process.env.RENDER==='true';
-const secret=process.env.OWNER_PASSWORD||'';
-if(secret.length<16)throw Error('Set OWNER_PASSWORD (16+ characters).');
-if(prod&&!process.env.DATA_DIR)throw Error('Set DATA_DIR to the persistent disk mount.');
-const dir=process.env.DATA_DIR||path.join(__dirname,'data');fs.mkdirSync(dir,{recursive:true,mode:0o700});
-const db=new DatabaseSync(path.join(dir,'shop.sqlite'));db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, token TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, cents INTEGER, qr TEXT, created TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY REFERENCES orders(id), name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
-const get=k=>db.prepare('SELECT value FROM settings WHERE key=?').get(k)?.value||'';
-const put=(k,v)=>db.prepare('INSERT OR REPLACE INTO settings VALUES (?,?)').run(k,v);
-const tx=f=>{db.exec('BEGIN IMMEDIATE');try{const x=f();db.exec('COMMIT');return x;}catch(e){db.exec('ROLLBACK');throw e;}};
-const hash=x=>crypto.createHash('sha256').update(x).digest('hex'), rand=n=>crypto.randomBytes(n).toString('hex');
-const sessions=new Map(), limits=new Map();const H=3600000, maxFile=8*1024*1024;
-setInterval(()=>{const now=Date.now();for(const m of [sessions,limits])for(const [k,v] of m)if((v.end||v)<now)m.delete(k);},60000).unref();
-const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
-function limit(k,n,ms){let v=limits.get(k);if(!v||v.end<Date.now()){v={end:Date.now()+ms,n:0};limits.set(k,v);}if(++v.n>n)fail(429,'ลองใหม่ภายหลัง');}
-function json(res,data,code=200){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
-function cookie(req){return /(?:^|;\s*)owner=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];}
-function owner(req){return (sessions.get(cookie(req))||0)>Date.now();}
-function setCookie(res,v,age){res.setHeader('Set-Cookie',`owner=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${prod?'; Secure':''}`);}
-async function body(req,max=20000){if(req.headers['x-shop-request']!=='1'||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(403,'คำขอไม่ถูกต้อง');let n=0,a=[];for await(const b of req){n+=b.length;if(n>max)fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');a.push(b);}try{const x=JSON.parse(Buffer.concat(a));if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{fail(400,'ข้อมูลไม่ถูกต้อง');}}
-function upload(x,max,imagesOnly=false){if(!x||typeof x.data!=='string'||x.data.length>Math.ceil(max/3)*4||!(/^[A-Za-z0-9+/]+={0,2}$/).test(x.data))fail(400,'ไฟล์ไม่ถูกต้องหรือใหญ่เกินกำหนด');const b=Buffer.from(x.data,'base64');if(!b.length||b.length>max)fail(400,'ไฟล์ใหญ่เกินกำหนด');const type=b.subarray(0,8).toString('hex').startsWith('89504e470d0a1a0a')?'image/png':b.subarray(0,3).toString('hex')==='ffd8ff'?'image/jpeg':!imagesOnly&&b.subarray(0,5).toString()==='%PDF-'?'application/pdf':null;if(!type)fail(400,'รองรับเฉพาะ '+(imagesOnly?'PNG หรือ JPG':'PDF, PNG หรือ JPG'));return {b,type,name:String(x.name||'document').slice(0,120).replace(/[\x00-\x1f\x7f]/g,'')};}
-const rates=[{'ขาวดำ':1,'สี':4},{'ขาวดำ':2,'สี':8},{'บาง':10,'หนา':15}];const labels=['ถ่ายเอกสาร','ปริ้นงานจากไฟล์','เคลือบเอกสาร'];
-function view(o){return {id:o.id,state:o.state,cents:o.cents,created:o.created,...JSON.parse(o.payload)};}
-function order(id){const o=db.prepare('SELECT * FROM orders WHERE id=?').get(id);if(!o)fail(404,'ไม่พบออเดอร์');return o;}
-function tracked(req,id){const t=req.headers['x-order-token'];if(typeof t!=='string'||!(/^[a-f0-9]{48}$/).test(t))fail(404,'ไม่พบออเดอร์');const o=order(id);if(hash(t)!==o.token)fail(404,'ไม่พบออเดอร์');return o;}
-function binary(res,mime,bytes,attachment){res.writeHead(200,{'Content-Type':mime,'Content-Length':bytes.length,...(attachment?{'Content-Disposition':attachment}:{})});res.end(bytes);}
-const asset=id=>db.prepare('SELECT mime,bytes FROM assets WHERE id=?').get(id);
-const routes={'/':'index.html','/owner':'owner.html','/track':'track.html','/app.js':'app.js','/owner.js':'owner.js','/track.js':'track.js','/ui.js':'ui.js','/ui.css':'ui.css'};
-const server=http.createServer(async(req,res)=>{
- res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
- try{
- const p=new URL(req.url,'http://localhost').pathname,m=req.method;
- if(m==='GET'&&Object.hasOwn(routes,p)){const f=routes[p];return binary(res,f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8',fs.readFileSync(path.join(__dirname,'public',f)));}
- if(m==='GET'&&p==='/health')return json(res,{ok:true});
- if(m==='GET'&&p==='/api/shop')return json(res,{line:get('line'),lineQR:!!get('lineQR')});
- if(m==='GET'&&p==='/api/line-qr'){const a=asset(get('lineQR'));if(!a)fail(404,'ยังไม่ได้ตั้งค่า');return binary(res,a.mime,a.bytes);}
- if(m==='POST'&&p==='/api/login'){
-   limit('login:'+req.socket.remoteAddress,12,15*60000);const b=await body(req,4000);
-   if(typeof b.password!=='string'||!crypto.timingSafeEqual(Buffer.from(hash(b.password)),Buffer.from(hash(secret))))fail(401,'รหัสผ่านไม่ถูกต้อง');
-   sessions.delete(cookie(req));const t=rand(32);sessions.set(t,Date.now()+8*H);setCookie(res,t,8*3600);return json(res,{ok:true});
- }
- if(m==='POST'&&p==='/api/orders'){
-   limit('orders:'+req.socket.remoteAddress,30,H);const b=await body(req,12*1024*1024);
-   if(!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'เลือกบริการ 1 ถึง 30 รายการ');
-   const items=b.items.map(x=>{if(!x||!Number.isInteger(x.service)||!rates[x.service]||typeof x.option!=='string'||!Object.hasOwn(rates[x.service],x.option)||!Number.isInteger(x.qty)||x.qty<1||x.qty>100000)fail(400,'รายการหรือจำนวนไม่ถูกต้อง');return {service:x.service,label:labels[x.service],option:x.option,qty:x.qty,note:String(x.note||'').slice(0,250),amount:rates[x.service][x.option]*x.qty};});
-   const f=b.file?upload(b.file,maxFile):null;if(items.some(x=>x.service===1)&&!f)fail(400,'กรุณาแนบไฟล์งานปริ้น');
-   const id=rand(6),t=rand(24),payload={items,estimate:items.reduce((a,x)=>a+x.amount,0),fileName:f?.name||''};
-   tx(()=>{db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?)').run(id,hash(t),JSON.stringify(payload),'pending',null,null,new Date().toISOString());if(f)db.prepare('INSERT INTO files VALUES (?,?,?,?)').run(id,f.name,f.type,f.b);});return json(res,{id,token:t},201);
- }
- const track=/^\/api\/track\/([a-f0-9]{12})(\/qr)?$/.exec(p);
- if(m==='GET'&&track){const o=tracked(req,track[1]);if(!track[2])return json(res,view(o));if(o.state!=='confirmed'||!o.qr)fail(404,'ยังไม่พร้อมชำระ');const a=asset(o.qr);return binary(res,a.mime,a.bytes);}
- if(p.startsWith('/api/owner/')){
-   if(!owner(req))fail(401,'กรุณาเข้าสู่ระบบ');
-   if(m==='POST'&&p==='/api/owner/logout'){await body(req);sessions.delete(cookie(req));setCookie(res,'',0);return json(res,{ok:true});}
-   if(m==='GET'&&p==='/api/owner/settings')return json(res,{line:get('line'),lineQR:!!get('lineQR'),payQR:!!get('payQR')});
-   if(m==='POST'&&p==='/api/owner/settings'){
-     const b=await body(req,6*1024*1024),line=String(b.line||'').trim();
-     if(line){let u;try{u=new URL(line);}catch{fail(400,'ลิงก์ LINE ไม่ถูกต้อง');}if(u.protocol!=='https:'||!['line.me','lin.ee'].includes(u.hostname)||u.username||u.password||u.port)fail(400,'ใช้ลิงก์ https ของ LINE ร้าน');}
-     const uploads=['lineQR','payQR'].filter(k=>b[k]).map(k=>[k,upload(b[k],2*1024*1024,true)]);
-     tx(()=>{put('line',line);for(const [k,f] of uploads){const id=hash(f.b);db.prepare('INSERT OR IGNORE INTO assets VALUES (?,?,?)').run(id,f.type,f.b);put(k,id);}});return json(res,{ok:true});
-   }
-   if(m==='GET'&&p==='/api/owner/orders'){const raw=new URL(req.url,'http://localhost').searchParams.get('page')||'1';const page=Math.max(1,Math.min(100000,Number(raw)||1));if(!Number.isInteger(page))fail(400,'เลขหน้าไม่ถูกต้อง');return json(res,{orders:db.prepare('SELECT * FROM orders ORDER BY created DESC,id DESC LIMIT 26 OFFSET ?').all((page-1)*25).map(view)});}
-   const match=/^\/api\/owner\/orders\/([a-f0-9]{12})\/(file|confirm|paid)$/.exec(p);
-   if(match){const [,id,action]=match;
-     if(m==='GET'&&action==='file'){const f=db.prepare('SELECT * FROM files WHERE id=?').get(id);if(!f)fail(404,'ไม่พบไฟล์');const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[f.mime];return binary(res,'application/octet-stream',f.bytes,`attachment; filename="${id}.${ext}"`);}
-     if(m==='POST'&&action!=='file'){const b=await body(req);const o=order(id);if(action==='confirm'){
-       if(o.state!=='pending')fail(409,'ออเดอร์นี้ยืนยันไปแล้ว');const qr=get('payQR');if(!qr)fail(409,'ตั้งค่า QR รับเงินของร้านก่อนยืนยัน');if(!Number.isSafeInteger(b.cents)||b.cents<1||b.cents>1000000000)fail(400,'ยอดไม่ถูกต้อง');db.prepare("UPDATE orders SET state='confirmed',cents=?,qr=? WHERE id=?").run(b.cents,qr,id);
-     }else{if(o.state!=='confirmed')fail(409,'ต้องยืนยันยอดก่อน');db.prepare("UPDATE orders SET state='paid' WHERE id=?").run(id);}return json(res,{ok:true});}
-   }
- }
- fail(404,'ไม่พบหน้านี้');
- }catch(e){if(res.headersSent){res.end();return;}const code=Number.isInteger(e.code)?e.code:500;if(code===500)console.error('Request failed:',e.code||e.name);json(res,{error:code===500?'ระบบขัดข้อง กรุณาลองใหม่':e.message},code);}
-});
-server.requestTimeout=60000;server.listen(Number(process.env.PORT)||3000,prod?'0.0.0.0':'127.0.0.1');
+/** Step 1: run testSaveOrderToSheet from a spreadsheet-bound Apps Script. */
+function testSaveOrderToSheet() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  if (!book) throw new Error('เปิด Apps Script จากเมนูส่วนขยายของ Google Sheets ก่อน');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const tabName = 'Orders_Test';
+    const headers = ['order_id', 'created_at', 'status', 'estimate_thb', 'confirmed_thb', 'items_json'];
+    const sheet = book.getSheetByName(tabName) || book.insertSheet(tabName);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+    } else {
+      const existing = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+      if (headers.some((value, i) => value !== existing[i])) {
+        throw new Error('หัวตาราง Orders_Test ไม่ตรงกับไฟล์นี้ จึงไม่ได้เขียนข้อมูล');
+      }
+    }
+    const item = {service: 1, label: 'ปริ้นงานจากไฟล์', size: 'A4', option: 'สี', qty: 5, unitPrice: 8};
+    item.amount = item.qty * item.unitPrice;
+    const id = 'TEST-' + Utilities.getUuid().slice(0, 12);
+    sheet.appendRow([id, new Date().toISOString(), 'pending', item.amount, '', JSON.stringify([item])]);
+    SpreadsheetApp.flush();
+    console.log('บันทึก ' + id + ' | ยอดเบื้องต้น ' + item.amount + ' บาท | รอร้านยืนยัน');
+    return id;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Paste below the existing code. Replace only the value inside the quotes.
+const TEST_DRIVE_FOLDER_ID = '1Thycp_dUaEzdXuzi43hqI2XwoZQAtlUz';
+
+function testSaveFileToDrive() {
+  const folderId = TEST_DRIVE_FOLDER_ID.trim();
+  if (folderId === 'PASTE_FOLDER_ID_HERE' || !/^[A-Za-z0-9_-]+$/.test(folderId)) {
+    throw new Error('ใส่ Folder ID จากลิงก์ Google Drive ก่อน');
+  }
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = book && book.getSheetByName('Orders_Test');
+  if (!sheet || sheet.getLastRow() < 2) throw new Error('ไม่พบออเดอร์ใน Orders_Test');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const expected = ['order_id', 'created_at', 'status', 'estimate_thb', 'confirmed_thb', 'items_json'];
+    const header = sheet.getRange(1, 1, 1, 7).getValues()[0];
+    if (expected.some((value, i) => value !== header[i]) || (header[6] && header[6] !== 'drive_file_id')) {
+      throw new Error('หัวตาราง Orders_Test ไม่ตรง จึงไม่ได้สร้างไฟล์');
+    }
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    let index = rows.length - 1;
+    while (index >= 0 && !(String(rows[index][0]).startsWith('TEST-') && !rows[index][6])) index--;
+    if (index < 0) throw new Error('ไม่มีออเดอร์ TEST ที่ยังไม่แนบไฟล์ หากต้องการทดสอบอีกครั้งให้รัน testSaveOrderToSheet ก่อน');
+    const orderId = rows[index][0];
+    const folder = DriveApp.getFolderById(folderId);
+    if (folder.getName() !== 'PrintShop_Orders_Test' || folder.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+      throw new Error('เลือกโฟลเดอร์ PrintShop_Orders_Test ที่ตั้งการเข้าถึงทั่วไปเป็น จำกัด (Restricted)');
+    }
+    const file = folder.createFile(orderId + '.txt', 'ไฟล์ทดสอบร้านปริ้น\nออเดอร์: ' + orderId, MimeType.PLAIN_TEXT);
+    if (!header[6]) sheet.getRange(1, 7).setValue('drive_file_id');
+    sheet.getRange(index + 2, 7).setValue(file.getId());
+    SpreadsheetApp.flush();
+    console.log('บันทึกไฟล์ทดสอบและรหัสไฟล์ในคอลัมน์ G สำหรับ ' + orderId);
+  } finally {
+    lock.releaseLock();
+  }
+}
