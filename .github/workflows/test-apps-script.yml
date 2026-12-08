@@ -1,0 +1,66 @@
+name: Test Apps Script A4
+
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send one A4 test order
+        env:
+          APPS_SCRIPT_EXEC_URL: ${{ secrets.APPS_SCRIPT_EXEC_URL }}
+          TEST_API_TOKEN: ${{ secrets.TEST_API_TOKEN }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          async function runAppsScriptSmokeTest() {
+            const {createHash} = require('node:crypto');
+            const url = (process.env.APPS_SCRIPT_EXEC_URL || '').trim();
+            const token = (process.env.TEST_API_TOKEN || '').trim();
+            if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) {
+              throw new Error('APPS_SCRIPT_EXEC_URL must be the Google Web App /exec URL.');
+            }
+            if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error('Set TEST_API_TOKEN from Script Properties.');
+            // Stable per deployment, distinct from the test request sent from Code.gs.
+            const key = createHash('sha256').update('print-shop-node-a4-smoke-v1:' + url).digest('hex').slice(0, 32);
+            const requestId = [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20)].join('-');
+            const signal = AbortSignal.timeout(45000);
+            let response;
+            try {
+              response = await fetch(url, {
+                method: 'POST', redirect: 'manual', signal,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({token, action: 'create_test_a4_order', requestId,
+                  items: [{service: 1, size: 'A4', option: '\u0e2a\u0e35', qty: 5}, {service: 2, size: 'A4', option: '\u0e2b\u0e19\u0e32', qty: 2}],
+                  file: {data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uQAAAAASUVORK5CYII='}})
+              });
+            } catch { throw new Error('Could not reach the Web App (network or timeout).'); }
+            if ([301, 302, 303].includes(response.status)) {
+              let next;
+              try { next = new URL(response.headers.get('location') || ''); }
+              catch { throw new Error('Google returned an invalid redirect.'); }
+              if (next.origin !== 'https://script.googleusercontent.com' || next.username || next.password) {
+                throw new Error('Unexpected redirect. Check the Web App access setting.');
+              }
+              // Fetch the generated reply without forwarding the token or request body.
+              try { response = await fetch(next, {method: 'GET', redirect: 'manual', signal}); }
+              catch { throw new Error('Could not read the Apps Script response (network or timeout).'); }
+            }
+            if (!response.ok) throw new Error('Web App returned HTTP ' + response.status + '.');
+            let data;
+            try { data = await response.json(); } catch { throw new Error('Expected JSON. Check Web App access and deployed version.'); }
+            if (!data || data.ok !== true) {
+              const known = ['invalid_request','invalid_json','not_configured','unauthorized','invalid_payload','invalid_a4_item','print_file_required','invalid_test_file','busy_retry_same_request_id','missing_test_sheet','test_headers_mismatch','invalid_test_folder','save_failed_retry_same_request_id'];
+              throw new Error(known.includes(data?.error) ? data.error : 'Unexpected Apps Script response.');
+            }
+            if (data.orderId !== 'TEST-A4-' + requestId || data.estimateThb !== 70 || typeof data.duplicate !== 'boolean') {
+              throw new Error('Order ID or expected estimate (70 THB) does not match.');
+            }
+            console.log((data.duplicate ? 'ALREADY EXISTS' : 'PASS') + ': ' + data.orderId + ' | 70 THB');
+          }
+
+          runAppsScriptSmokeTest().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
