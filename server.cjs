@@ -1,89 +1,103 @@
 'use strict';
-const http=require('node:http'), fs=require('node:fs/promises'), path=require('node:path'), crypto=require('node:crypto');
-const prod=process.env.NODE_ENV==='production'||process.env.RENDER==='true';
-const password=process.env.OWNER_PASSWORD||'', token=process.env.PROD_API_TOKEN||'', endpoint=process.env.APPS_SCRIPT_EXEC_URL||'';
-const hex=(n)=>crypto.randomBytes(n).toString('hex'), hash=(v)=>crypto.createHash('sha256').update(v).digest('hex');
-const equal=(x,y)=>crypto.timingSafeEqual(Buffer.from(hash(x)),Buffer.from(hash(y)));
-const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
-const MAX=12*1024*1024;
-const errors={not_found:[404,'ไม่พบข้อมูล'],invalid_payload:[400,'รายการหรือยอดไม่ถูกต้อง'],invalid_file:[400,'แนบ PDF, JPG หรือ PNG ไม่เกิน 8 MB (จำเป็นสำหรับงานปริ้น)'],invalid_state:[409,'สถานะออเดอร์เปลี่ยนแล้ว กรุณาโหลดใหม่'],pay_qr_required:[409,'ตั้งค่า QR รับเงินก่อนยืนยันยอด'],busy:[503,'ระบบจัดเก็บกำลังทำงาน กรุณาลองใหม่ภายหลัง']};
-async function store(action,data={}){
- let r;const signal=AbortSignal.timeout(45000);
- try{
-   r=await fetch(endpoint,{method:'POST',redirect:'manual',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action,token})});
-   if([301,302,303].includes(r.status)){
-     const next=new URL(r.headers.get('location')||'');if(next.origin!=='https://script.googleusercontent.com'||next.username||next.password)throw Error();
-     r=await fetch(next,{method:'GET',redirect:'manual',signal});
-   }
-   if(!r.ok)throw Error();
-   r=await r.json();
- }catch{fail(502,'เชื่อมต่อระบบจัดเก็บไม่สำเร็จ หากเพิ่งส่งออเดอร์ให้ร้านตรวจสอบก่อนส่งซ้ำ');}
- if(r?.ok!==true){const entry=typeof r?.error==='string'&&Object.hasOwn(errors,r.error)?errors[r.error]:null;if(entry)fail(...entry);fail(502,'ระบบจัดเก็บไม่พร้อม กรุณาติดต่อร้าน');}
- return r.data;
+// Print shop API for Render. Forwards orders to Google Apps Script (create_order).
+// Env: APPS_SCRIPT_EXEC_URL, TEST_API_TOKEN, ALLOWED_ORIGIN (Static Site URL), ENABLE_TEST_PAGE=1 (optional)
+const http = require('node:http');
+const { randomUUID } = require('node:crypto');
+
+const MAX_BODY = 11 * 1024 * 1024; // ~8 MB file after base64 + items
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const KNOWN = ['invalid_payload', 'invalid_a4_item', 'print_file_required', 'invalid_file',
+  'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id'];
+
+async function callAppsScript(env, send, payload) {
+  const signal = AbortSignal.timeout(60000);
+  let r = await send(env.APPS_SCRIPT_EXEC_URL, { method: 'POST', redirect: 'manual', signal,
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if ([301, 302, 303].includes(r.status)) {
+    const next = new URL(r.headers.get('location') || '');
+    if (next.origin !== 'https://script.googleusercontent.com') throw new Error('bad_redirect');
+    r = await send(next.href, { method: 'GET', redirect: 'manual', signal });
+  }
+  if (!r.ok) throw new Error('apps_script_http_' + r.status);
+  return r.json();
 }
-const sessions=new Map(), limits=new Map();let activeWrites=0;
-function session(req){return /(?:^|;\s*)owner=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];}
-function setCookie(r,v,age){r.setHeader('Set-Cookie','owner='+v+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age+(prod?'; Secure':''));}
-function sweep(m){const now=Date.now();for(const [k,v] of m)if((v.end||v)<=now)m.delete(k);}
-function limit(req,key,max,ms,globalMax){
- sweep(limits);if(limits.size>10000)fail(429,'กรุณาลองใหม่ภายหลัง');
- const ip=(prod?String(req.headers['x-forwarded-for']||'').split(',').pop().trim():'')||req.socket.remoteAddress;
- for(const [k,n] of [[key+':'+ip,max],[key+':global',globalMax]]){const v=limits.get(k)||{end:Date.now()+ms,n:0};limits.set(k,v);if(++v.n>n)fail(429,'กรุณาลองใหม่ภายหลัง');}
+
+function createApp(env = process.env, send = fetch) {
+  const url = (env.APPS_SCRIPT_EXEC_URL || '').trim();
+  const token = (env.TEST_API_TOKEN || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) throw new Error('Set APPS_SCRIPT_EXEC_URL (/exec).');
+  if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error('Set TEST_API_TOKEN.');
+  const origin = (env.ALLOWED_ORIGIN || '').trim().replace(/\/$/, '');
+  const hits = new Map();
+
+  function limited(ip) {
+    const now = Date.now(), h = hits.get(ip) || { n: 0, end: now + 3600000 };
+    if (h.end < now) { h.n = 0; h.end = now + 3600000; }
+    h.n++; hits.set(ip, h);
+    if (hits.size > 5000) for (const [k, v] of hits) if (v.end < now) hits.delete(k);
+    return h.n > 20;
+  }
+
+  return http.createServer(async (req, res) => {
+    const path = (req.url || '').split('?')[0];
+    const json = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+    if (origin && req.headers.origin === origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS' && path === '/api/orders') {
+      res.setHeader('Access-Control-Allow-Methods', 'POST');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+      res.writeHead(204); return res.end();
+    }
+    if (req.method === 'GET' && path === '/health') return json(200, { ok: true });
+    if (req.method === 'GET' && path === '/test-order' && env.ENABLE_TEST_PAGE === '1') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(TEST_PAGE);
+    }
+    if (req.method !== 'POST' || path !== '/api/orders') return json(404, { ok: false, error: 'not_found' });
+
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    if (limited(ip)) return json(429, { ok: false, error: 'too_many_requests' });
+    if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) return json(415, { ok: false, error: 'json_required' });
+    let size = 0; const chunks = [];
+    try {
+      for await (const c of req) { size += c.length; if (size > MAX_BODY) return json(413, { ok: false, error: 'file_too_large' }); chunks.push(c); }
+    } catch { return json(400, { ok: false, error: 'invalid_request' }); }
+    let b;
+    try { b = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return json(400, { ok: false, error: 'invalid_json' }); }
+    if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 30) return json(400, { ok: false, error: 'invalid_payload' });
+    const requestId = typeof b.requestId === 'string' && UUID.test(b.requestId) ? b.requestId.toLowerCase() : randomUUID();
+    const items = b.items.map(x => ({ service: x?.service, size: 'A4', option: x?.option, qty: x?.qty,
+      ...(typeof x?.note === 'string' && x.note.trim() ? { note: x.note.trim().slice(0, 250) } : {}) }));
+    const file = b.file && typeof b.file.data === 'string' ? { data: b.file.data } : undefined;
+    try {
+      const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'create_order', requestId, items, ...(file ? { file } : {}) });
+      if (r && r.ok === true) return json(201, { ok: true, orderId: r.orderId, estimateThb: r.estimateThb, requestId });
+      const err = KNOWN.includes(r?.error) ? r.error : 'order_failed';
+      return json(err.startsWith('busy') || err.startsWith('save_failed') ? 503 : 400, { ok: false, error: err, requestId });
+    } catch (e) {
+      console.error('Apps Script call failed:', e.name === 'TimeoutError' ? 'timeout' : e.message);
+      return json(502, { ok: false, error: 'storage_unavailable_retry', requestId });
+    }
+  });
 }
-async function body(req,max=20000){
- if(req.headers['x-shop-request']!=='1'||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(403,'คำขอไม่ถูกต้อง');
- if(Number(req.headers['content-length']||0)>max)fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');
- const chunks=[];let total=0;for await(const c of req.iterator({destroyOnReturn:false})){if((total+=c.length)>max){req.resume();fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');}chunks.push(c);}
- try{const x=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{fail(400,'ข้อมูลไม่ถูกต้อง');}
+
+const TEST_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ทดสอบส่งออเดอร์</title><body style="font:16px system-ui;max-width:480px;margin:20px auto;padding:0 16px">
+<h1>ทดสอบส่งออเดอร์</h1><p>ปริ้นสี A4 5 หน้า (40 บาท) + ไฟล์ PDF/JPG/PNG ไม่เกิน 8 MB</p>
+<form id="f"><input id="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required><br><br><button>ส่งออเดอร์ทดสอบ</button></form>
+<p id="out" role="status"></p><script>
+const rid=crypto.randomUUID();
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const out=document.getElementById('out'),f=document.getElementById('file').files[0];
+if(!f)return;if(f.size>8*1024*1024){out.textContent='ไฟล์ใหญ่เกิน 8 MB';return;}out.textContent='กำลังส่ง...';
+const data=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(String(x.result).split(',')[1]);x.readAsDataURL(f);});
+try{const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:rid,items:[{service:1,option:'สี',qty:5,note:'ทดสอบระบบ ลบได้'}],file:{data}})});
+const j=await r.json();out.textContent=j.ok?'สำเร็จ: '+j.orderId+' | '+j.estimateThb+' บาท':'ไม่สำเร็จ: '+j.error;}catch{out.textContent='เชื่อมต่อไม่ได้ ลองใหม่';}});
+</script></body></html>`;
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  createApp().listen(port, '0.0.0.0', () => console.log('Print shop API listening on ' + port));
 }
-function json(res,data,status=200){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
-const mime={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'};
-function file(res,f,id){if(!f||!Object.hasOwn(mime,f.mime)||typeof f.data!=='string')fail(502,'โหลดไฟล์ไม่สำเร็จ');const b=Buffer.from(f.data,'base64');if(!b.length||b.length>8*1024*1024||(!id&&f.mime==='application/pdf'))fail(502,'โหลดไฟล์ไม่สำเร็จ');if(id)res.setHeader('Content-Disposition',`attachment; filename="${id}.${mime[f.mime]}"`);res.writeHead(200,{'Content-Type':id?'application/octet-stream':f.mime,'Content-Length':b.length});res.end(b);}
-const statics={'/':'index.html','/owner':'owner.html','/track':'track.html','/app.js':'app.js','/owner.js':'owner.js','/track.js':'track.js','/ui.js':'ui.js','/ui.css':'ui.css'};
-async function handle(req,res){
- res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
- res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
- const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method;
- if(m==='GET'&&Object.hasOwn(statics,p)){
-   const f=statics[p], type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'text/javascript';let b;
-   try{b=await fs.readFile(path.join(__dirname,'public',f));}catch(e){if(e.code==='ENOENT')fail(404,'ยังไม่ได้ติดตั้งไฟล์หน้าเว็บในโฟลเดอร์ public');throw e;}
-   res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});return res.end(b);
- }
- if(m==='GET'&&p==='/health')return json(res,{ok:true});
- if(m==='GET'&&p==='/api/shop'){limit(req,'read',180,60000,1500);return json(res,await store('shop'));}
- if(m==='GET'&&p==='/api/line-qr'){limit(req,'read',180,60000,1500);return file(res,await store('lineQR'));}
- if(m==='POST'&&p==='/api/login'){
-   limit(req,'login',12,900000,120);const b=await body(req,4000);
-   if(typeof b.password!=='string'||!equal(b.password,password))fail(401,'รหัสผ่านไม่ถูกต้อง');
-   sweep(sessions);sessions.delete(session(req));const id=hex(32);sessions.set(id,Date.now()+28800000);setCookie(res,id,28800);return json(res,{ok:true});
- }
- if(m==='POST'&&p==='/api/orders'){
-   limit(req,'orders',25,3600000,250);if(activeWrites>=4)fail(503,'มีรายการกำลังส่งอยู่ กรุณาลองใหม่');activeWrites++;
-   try{const b=await body(req,MAX),id=hex(6),tracking=hex(24);
-     if(!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'เลือกบริการ 1 ถึง 30 รายการ');
-     await store('create',{id,trackingHash:hash(tracking),items:b.items.map(x=>({service:x?.service,option:x?.option,qty:x?.qty,note:typeof x?.note==='string'?x.note.slice(0,250):''})),file:b.file?{name:typeof b.file.name==='string'?b.file.name.slice(0,120):'',data:b.file.data}:null});
-     return json(res,{id,token:tracking},201);
-   }finally{activeWrites--;}
- }
- const track=/^\/api\/track\/([a-f0-9]{12})(\/qr)?$/.exec(p);
- if(m==='GET'&&track){
-   const t=req.headers['x-order-token'];if(typeof t!=='string'||!(/^[a-f0-9]{48}$/).test(t))fail(404,'ไม่พบออเดอร์');limit(req,'read',180,60000,1500);
-   const item=await store(track[2]?'payQR':'track',{id:track[1],trackingHash:hash(t)});return track[2]?file(res,item):json(res,item);
- }
- if(p.startsWith('/api/owner/')){
-   if((sessions.get(session(req))||0)<=Date.now())fail(401,'กรุณาเข้าสู่ระบบ');
-   if(m==='POST'&&p==='/api/owner/logout'){await body(req);sessions.delete(session(req));setCookie(res,'',0);return json(res,{ok:true});}
-   if(m==='GET'&&p==='/api/owner/orders')return json(res,await store('list',{page:Number(u.searchParams.get('page')||1)}));
-   if(m==='GET'&&p==='/api/owner/settings')return json(res,await store('settings'));
-   if(m==='POST'&&p==='/api/owner/settings'){const {line,lineQR,payQR}=await body(req,6*1024*1024);await store('saveSettings',{line,lineQR,payQR});return json(res,{ok:true});}
-   const a=/^\/api\/owner\/orders\/([a-f0-9]{12})\/(file|confirm|paid)$/.exec(p);
-   if(a){const [,id,action]=a;if(m==='GET'&&action==='file')return file(res,await store('file',{id}),id);if(m==='POST'&&action!=='file'){const {cents}=await body(req);await store(action,{id,cents});return json(res,{ok:true});}}
- }
- fail(404,'ไม่พบหน้านี้');
-}
-if(require.main===module){
- if(password.length<16||!/^[a-f0-9]{64}$/i.test(token)||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint))throw Error('Set OWNER_PASSWORD (16+ characters), PROD_API_TOKEN (64 hex), and APPS_SCRIPT_EXEC_URL (/exec).');
- const server=http.createServer((req,res)=>handle(req,res).catch(e=>{if(res.headersSent||res.destroyed)return res.end();const status=e.status||500;json(res,{error:status===500?'ระบบขัดข้อง กรุณาลองใหม่':e.message},status);}));
- server.requestTimeout=60000;server.listen(Number(process.env.PORT)||3000,'0.0.0.0');
-}
-module.exports={handle};
+module.exports = { createApp };
