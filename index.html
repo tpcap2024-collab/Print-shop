@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ปริ้นดีออนไลน์</title>
+<title>ร้านปริ้นดี | ปริ้นออนไลน์</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/favicon.png">
 <style>
@@ -20,9 +20,10 @@ dialog{overscroll-behavior:contain}dialog[open]{animation:sheet-in .2s ease-out}
 @media(min-width:721px){.layout{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.layout>#cart{display:block;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}.hero>div{padding-block:26px}}
 @media(min-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand img{width:40px;height:40px;flex-shrink:0}.brand span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.brand strong{font-size:1.15rem}.brand small{color:#405c51;font-size:.8rem}
 .service-row .rate{color:#00664c;font-weight:700}.price-box{padding:10px;background:#e8f4ee;border-radius:8px;font-weight:700}
 </style>
-<header><strong id="brand">ร้านปริ้นออนไลน์</strong><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></header>
+<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></header>
 <section class="hero"><div><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p><a class="action" href="#services">เลือกบริการ</a></div></section>
 <main><div class="layout"><section id="services"><h2>บริการของร้าน</h2><div id="cards"><section class="service-group" aria-labelledby="docTitle"><h3 id="docTitle">งานเอกสาร</h3><div class="cards" id="docCards"></div></section><section class="service-group" aria-labelledby="customTitle"><h3 id="customTitle">งานสั่งทำ</h3><div class="cards" id="customCards"></div></section></div></section>
 <aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้าขอราคา</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ เลือกบริการเพื่อเริ่มต้น</p><ul id="items"></ul><p id="total" class="price-box" aria-live="polite" hidden></p><p>ราคานี้สำหรับงาน A4 ตามรายการ ร้านจะยืนยันรายละเอียดก่อนเริ่มงาน</p><div class="actions"><button id="copy" type="button" disabled>คัดลอกรายการ</button><a id="line" class="action" hidden target="_blank" rel="noopener noreferrer">เปิด LINE ร้าน</a></div><p id="lineNote">ยังไม่ได้เชื่อม LINE ร้าน แต่ทดลองคัดลอกข้อความได้</p><label id="summaryLabel" for="summary" hidden>ข้อความขอราคา</label><textarea id="summary" rows="6" readonly hidden></textarea><form id="orderForm" hidden style="margin-top:12px;padding-top:10px;border-top:1px solid #c9ded3"><label for="orderFile">แนบไฟล์งาน (PDF, JPG, PNG ไม่เกิน 8 MB)</label><input id="orderFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><p id="fileHint">งานปริ้นต้องแนบไฟล์ 1 ไฟล์ต่อออเดอร์ ถ้ามีหลายไฟล์ให้รวมเป็น PDF</p><button id="sendOrder" type="submit" style="width:100%;justify-content:center">ส่งออเดอร์ให้ร้านตรวจ</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="price-box" hidden><p style="margin:0 0 8px">เลขออเดอร์ <span id="doneId" style="overflow-wrap:anywhere"></span></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตามออเดอร์ / ชำระเงิน</a><button type="button" id="copyId" class="light">คัดลอกเลขออเดอร์</button></div><p style="margin:8px 0 0;font-weight:400">บันทึกลิงก์นี้ไว้ เมื่อร้านยืนยันยอดแล้ว QR ชำระเงินจะแสดงในหน้าติดตาม</p></div></aside></div>
@@ -32,7 +33,7 @@ dialog{overscroll-behavior:contain}dialog[open]{animation:sheet-in .2s ease-out}
 <dialog id="cartSheet" aria-labelledby="cartTitle"></dialog>
 <dialog id="contactSheet" aria-labelledby="contactTitle"><h2 id="contactTitle"></h2><p>สอบถามรายละเอียดและราคากับร้านทาง LINE</p><p id="contactNote">ยังไม่ได้ใส่ลิงก์ LINE ร้าน</p><div class="actions"><a id="contactLine" class="action" hidden target="_blank" rel="noopener noreferrer">เปิดแชทร้าน</a><button type="button" class="light" id="contactClose">ปิด</button></div></dialog>
 <script>
-const SHOP={name:'ร้านปริ้นออนไลน์',lineUrl:''};
+const SHOP={name:'ร้านปริ้นดี',tagline:'ปริ้นออนไลน์',lineUrl:''};
 const API_URL='https://print-shop-api-4mpl.onrender.com/api/orders';
 const TRACK_URL='https://print-shop-api-4mpl.onrender.com/track';
 let orderRequestId=null;
@@ -41,7 +42,7 @@ const rates=[{'ขาวดำ':1,'สี':4},{'ขาวดำ':2,'สี':8},{
 const money=n=>n.toLocaleString('th-TH')+' บาท';
 const validQty=n=>Number.isInteger(n)&&n>=1&&n<=100000;
 const $=id=>document.getElementById(id); const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text||'';return e};let active;const cart=[];
-$('brand').textContent=SHOP.name;document.title=SHOP.name+' | เว็บต้นแบบ';
+$('brand').textContent=SHOP.name;$('tagline').textContent=SHOP.tagline;document.title=SHOP.name+' | '+SHOP.tagline;
 if(SHOP.lineUrl){try{const u=new URL(SHOP.lineUrl);if(u.protocol==='https:'&&['line.me','lin.ee'].includes(u.hostname)){$('line').href=u.href;$('line').hidden=false;$('contactLine').href=u.href;$('contactLine').hidden=false;$('contactNote').hidden=true;$('lineNote').textContent='เปิด LINE แล้ววางข้อความและแนบไฟล์ในแชตของร้าน';}}catch{}}
 function updateEstimate(){
   const n=$('qty').valueAsNumber, unitPrice=rates[active]?.[$('option').value];
