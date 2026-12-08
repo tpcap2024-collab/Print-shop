@@ -115,7 +115,7 @@ $('job').addEventListener('submit',e=>{
   cart.push({text,total,service:active,option,qty:n,note:$('note').value.trim()});orderRequestId=null;$('orderDone').hidden=true;$('modal').close();render();$('status').textContent='เพิ่ม '+item[0]+' ลงตะกร้าแล้ว';
 });
 $('copy').addEventListener('click',async()=>{if(!cart.length)return;$('summary').hidden=$('summaryLabel').hidden=false;try{await navigator.clipboard.writeText($('summary').value);$('status').textContent='คัดลอกข้อความแล้ว';}catch{$('summary').focus();$('summary').select();$('status').textContent='เลือกข้อความไว้แล้ว กดคัดลอกจากเมนูของเครื่อง';}});
-const ORDER_ERRORS={print_file_required:'งานปริ้นต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์ใหญ่เกิน 8 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
+const ORDER_ERRORS={invalid_customer:'กรุณากรอกชื่อและเบอร์โทรให้ถูกต้อง',print_file_required:'งานปริ้นต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์ใหญ่เกิน 8 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
 $('orderFile').addEventListener('change',()=>{orderRequestId=null;});
 $('copyId').addEventListener('click',async()=>{const id=$('doneId').textContent;try{await navigator.clipboard.writeText(id);$('status').textContent='คัดลอกเลขออเดอร์แล้ว';}catch{$('status').textContent='คัดลอกไม่ได้ กรุณาจดเลขออเดอร์ไว้';}});
 $('orderForm').addEventListener('submit',async e=>{
