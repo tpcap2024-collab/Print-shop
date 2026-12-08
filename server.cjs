@@ -1,80 +1,89 @@
 'use strict';
-const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
-const {DatabaseSync}=require('node:sqlite');
+const http=require('node:http'), fs=require('node:fs/promises'), path=require('node:path'), crypto=require('node:crypto');
 const prod=process.env.NODE_ENV==='production'||process.env.RENDER==='true';
-const secret=process.env.OWNER_PASSWORD||'';
-if(secret.length<16)throw Error('Set OWNER_PASSWORD (16+ characters).');
-if(prod&&!process.env.DATA_DIR)throw Error('Set DATA_DIR to the persistent disk mount.');
-const dir=process.env.DATA_DIR||path.join(__dirname,'data');fs.mkdirSync(dir,{recursive:true,mode:0o700});
-const db=new DatabaseSync(path.join(dir,'shop.sqlite'));db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, token TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, cents INTEGER, qr TEXT, created TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY REFERENCES orders(id), name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
-const get=k=>db.prepare('SELECT value FROM settings WHERE key=?').get(k)?.value||'';
-const put=(k,v)=>db.prepare('INSERT OR REPLACE INTO settings VALUES (?,?)').run(k,v);
-const tx=f=>{db.exec('BEGIN IMMEDIATE');try{const x=f();db.exec('COMMIT');return x;}catch(e){db.exec('ROLLBACK');throw e;}};
-const hash=x=>crypto.createHash('sha256').update(x).digest('hex'), rand=n=>crypto.randomBytes(n).toString('hex');
-const sessions=new Map(), limits=new Map();const H=3600000, maxFile=8*1024*1024;
-setInterval(()=>{const now=Date.now();for(const m of [sessions,limits])for(const [k,v] of m)if((v.end||v)<now)m.delete(k);},60000).unref();
-const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
-function limit(k,n,ms){let v=limits.get(k);if(!v||v.end<Date.now()){v={end:Date.now()+ms,n:0};limits.set(k,v);}if(++v.n>n)fail(429,'ลองใหม่ภายหลัง');}
-function json(res,data,code=200){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
-function cookie(req){return /(?:^|;\s*)owner=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];}
-function owner(req){return (sessions.get(cookie(req))||0)>Date.now();}
-function setCookie(res,v,age){res.setHeader('Set-Cookie',`owner=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${prod?'; Secure':''}`);}
-async function body(req,max=20000){if(req.headers['x-shop-request']!=='1'||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(403,'คำขอไม่ถูกต้อง');let n=0,a=[];for await(const b of req){n+=b.length;if(n>max)fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');a.push(b);}try{const x=JSON.parse(Buffer.concat(a));if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{fail(400,'ข้อมูลไม่ถูกต้อง');}}
-function upload(x,max,imagesOnly=false){if(!x||typeof x.data!=='string'||x.data.length>Math.ceil(max/3)*4||!(/^[A-Za-z0-9+/]+={0,2}$/).test(x.data))fail(400,'ไฟล์ไม่ถูกต้องหรือใหญ่เกินกำหนด');const b=Buffer.from(x.data,'base64');if(!b.length||b.length>max)fail(400,'ไฟล์ใหญ่เกินกำหนด');const type=b.subarray(0,8).toString('hex').startsWith('89504e470d0a1a0a')?'image/png':b.subarray(0,3).toString('hex')==='ffd8ff'?'image/jpeg':!imagesOnly&&b.subarray(0,5).toString()==='%PDF-'?'application/pdf':null;if(!type)fail(400,'รองรับเฉพาะ '+(imagesOnly?'PNG หรือ JPG':'PDF, PNG หรือ JPG'));return {b,type,name:String(x.name||'document').slice(0,120).replace(/[\x00-\x1f\x7f]/g,'')};}
-const rates=[{'ขาวดำ':1,'สี':4},{'ขาวดำ':2,'สี':8},{'บาง':10,'หนา':15}];const labels=['ถ่ายเอกสาร','ปริ้นงานจากไฟล์','เคลือบเอกสาร'];
-function view(o){return {id:o.id,state:o.state,cents:o.cents,created:o.created,...JSON.parse(o.payload)};}
-function order(id){const o=db.prepare('SELECT * FROM orders WHERE id=?').get(id);if(!o)fail(404,'ไม่พบออเดอร์');return o;}
-function tracked(req,id){const t=req.headers['x-order-token'];if(typeof t!=='string'||!(/^[a-f0-9]{48}$/).test(t))fail(404,'ไม่พบออเดอร์');const o=order(id);if(hash(t)!==o.token)fail(404,'ไม่พบออเดอร์');return o;}
-function binary(res,mime,bytes,attachment){res.writeHead(200,{'Content-Type':mime,'Content-Length':bytes.length,...(attachment?{'Content-Disposition':attachment}:{})});res.end(bytes);}
-const asset=id=>db.prepare('SELECT mime,bytes FROM assets WHERE id=?').get(id);
-const routes={'/':'index.html','/owner':'owner.html','/track':'track.html','/app.js':'app.js','/owner.js':'owner.js','/track.js':'track.js','/ui.js':'ui.js','/ui.css':'ui.css'};
-const server=http.createServer(async(req,res)=>{
- res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+const password=process.env.OWNER_PASSWORD||'', token=process.env.PROD_API_TOKEN||'', endpoint=process.env.APPS_SCRIPT_EXEC_URL||'';
+const hex=(n)=>crypto.randomBytes(n).toString('hex'), hash=(v)=>crypto.createHash('sha256').update(v).digest('hex');
+const equal=(x,y)=>crypto.timingSafeEqual(Buffer.from(hash(x)),Buffer.from(hash(y)));
+const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
+const MAX=12*1024*1024;
+const errors={not_found:[404,'ไม่พบข้อมูล'],invalid_payload:[400,'รายการหรือยอดไม่ถูกต้อง'],invalid_file:[400,'แนบ PDF, JPG หรือ PNG ไม่เกิน 8 MB (จำเป็นสำหรับงานปริ้น)'],invalid_state:[409,'สถานะออเดอร์เปลี่ยนแล้ว กรุณาโหลดใหม่'],pay_qr_required:[409,'ตั้งค่า QR รับเงินก่อนยืนยันยอด'],busy:[503,'ระบบจัดเก็บกำลังทำงาน กรุณาลองใหม่ภายหลัง']};
+async function store(action,data={}){
+ let r;const signal=AbortSignal.timeout(45000);
  try{
- const p=new URL(req.url,'http://localhost').pathname,m=req.method;
- if(m==='GET'&&Object.hasOwn(routes,p)){const f=routes[p];return binary(res,f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8',fs.readFileSync(path.join(__dirname,'public',f)));}
+   r=await fetch(endpoint,{method:'POST',redirect:'manual',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action,token})});
+   if([301,302,303].includes(r.status)){
+     const next=new URL(r.headers.get('location')||'');if(next.origin!=='https://script.googleusercontent.com'||next.username||next.password)throw Error();
+     r=await fetch(next,{method:'GET',redirect:'manual',signal});
+   }
+   if(!r.ok)throw Error();
+   r=await r.json();
+ }catch{fail(502,'เชื่อมต่อระบบจัดเก็บไม่สำเร็จ หากเพิ่งส่งออเดอร์ให้ร้านตรวจสอบก่อนส่งซ้ำ');}
+ if(r?.ok!==true){const entry=typeof r?.error==='string'&&Object.hasOwn(errors,r.error)?errors[r.error]:null;if(entry)fail(...entry);fail(502,'ระบบจัดเก็บไม่พร้อม กรุณาติดต่อร้าน');}
+ return r.data;
+}
+const sessions=new Map(), limits=new Map();let activeWrites=0;
+function session(req){return /(?:^|;\s*)owner=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];}
+function setCookie(r,v,age){r.setHeader('Set-Cookie','owner='+v+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age+(prod?'; Secure':''));}
+function sweep(m){const now=Date.now();for(const [k,v] of m)if((v.end||v)<=now)m.delete(k);}
+function limit(req,key,max,ms,globalMax){
+ sweep(limits);if(limits.size>10000)fail(429,'กรุณาลองใหม่ภายหลัง');
+ const ip=(prod?String(req.headers['x-forwarded-for']||'').split(',').pop().trim():'')||req.socket.remoteAddress;
+ for(const [k,n] of [[key+':'+ip,max],[key+':global',globalMax]]){const v=limits.get(k)||{end:Date.now()+ms,n:0};limits.set(k,v);if(++v.n>n)fail(429,'กรุณาลองใหม่ภายหลัง');}
+}
+async function body(req,max=20000){
+ if(req.headers['x-shop-request']!=='1'||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(403,'คำขอไม่ถูกต้อง');
+ if(Number(req.headers['content-length']||0)>max)fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');
+ const chunks=[];let total=0;for await(const c of req.iterator({destroyOnReturn:false})){if((total+=c.length)>max){req.resume();fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');}chunks.push(c);}
+ try{const x=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{fail(400,'ข้อมูลไม่ถูกต้อง');}
+}
+function json(res,data,status=200){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
+const mime={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'};
+function file(res,f,id){if(!f||!Object.hasOwn(mime,f.mime)||typeof f.data!=='string')fail(502,'โหลดไฟล์ไม่สำเร็จ');const b=Buffer.from(f.data,'base64');if(!b.length||b.length>8*1024*1024||(!id&&f.mime==='application/pdf'))fail(502,'โหลดไฟล์ไม่สำเร็จ');if(id)res.setHeader('Content-Disposition',`attachment; filename="${id}.${mime[f.mime]}"`);res.writeHead(200,{'Content-Type':id?'application/octet-stream':f.mime,'Content-Length':b.length});res.end(b);}
+const statics={'/':'index.html','/owner':'owner.html','/track':'track.html','/app.js':'app.js','/owner.js':'owner.js','/track.js':'track.js','/ui.js':'ui.js','/ui.css':'ui.css'};
+async function handle(req,res){
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+ const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method;
+ if(m==='GET'&&Object.hasOwn(statics,p)){
+   const f=statics[p], type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':'text/javascript';let b;
+   try{b=await fs.readFile(path.join(__dirname,'public',f));}catch(e){if(e.code==='ENOENT')fail(404,'ยังไม่ได้ติดตั้งไฟล์หน้าเว็บในโฟลเดอร์ public');throw e;}
+   res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});return res.end(b);
+ }
  if(m==='GET'&&p==='/health')return json(res,{ok:true});
- if(m==='GET'&&p==='/api/shop')return json(res,{line:get('line'),lineQR:!!get('lineQR')});
- if(m==='GET'&&p==='/api/line-qr'){const a=asset(get('lineQR'));if(!a)fail(404,'ยังไม่ได้ตั้งค่า');return binary(res,a.mime,a.bytes);}
+ if(m==='GET'&&p==='/api/shop'){limit(req,'read',180,60000,1500);return json(res,await store('shop'));}
+ if(m==='GET'&&p==='/api/line-qr'){limit(req,'read',180,60000,1500);return file(res,await store('lineQR'));}
  if(m==='POST'&&p==='/api/login'){
-   limit('login:'+req.socket.remoteAddress,12,15*60000);const b=await body(req,4000);
-   if(typeof b.password!=='string'||!crypto.timingSafeEqual(Buffer.from(hash(b.password)),Buffer.from(hash(secret))))fail(401,'รหัสผ่านไม่ถูกต้อง');
-   sessions.delete(cookie(req));const t=rand(32);sessions.set(t,Date.now()+8*H);setCookie(res,t,8*3600);return json(res,{ok:true});
+   limit(req,'login',12,900000,120);const b=await body(req,4000);
+   if(typeof b.password!=='string'||!equal(b.password,password))fail(401,'รหัสผ่านไม่ถูกต้อง');
+   sweep(sessions);sessions.delete(session(req));const id=hex(32);sessions.set(id,Date.now()+28800000);setCookie(res,id,28800);return json(res,{ok:true});
  }
  if(m==='POST'&&p==='/api/orders'){
-   limit('orders:'+req.socket.remoteAddress,30,H);const b=await body(req,12*1024*1024);
-   if(!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'เลือกบริการ 1 ถึง 30 รายการ');
-   const items=b.items.map(x=>{if(!x||!Number.isInteger(x.service)||!rates[x.service]||typeof x.option!=='string'||!Object.hasOwn(rates[x.service],x.option)||!Number.isInteger(x.qty)||x.qty<1||x.qty>100000)fail(400,'รายการหรือจำนวนไม่ถูกต้อง');return {service:x.service,label:labels[x.service],option:x.option,qty:x.qty,note:String(x.note||'').slice(0,250),amount:rates[x.service][x.option]*x.qty};});
-   const f=b.file?upload(b.file,maxFile):null;if(items.some(x=>x.service===1)&&!f)fail(400,'กรุณาแนบไฟล์งานปริ้น');
-   const id=rand(6),t=rand(24),payload={items,estimate:items.reduce((a,x)=>a+x.amount,0),fileName:f?.name||''};
-   tx(()=>{db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?)').run(id,hash(t),JSON.stringify(payload),'pending',null,null,new Date().toISOString());if(f)db.prepare('INSERT INTO files VALUES (?,?,?,?)').run(id,f.name,f.type,f.b);});return json(res,{id,token:t},201);
+   limit(req,'orders',25,3600000,250);if(activeWrites>=4)fail(503,'มีรายการกำลังส่งอยู่ กรุณาลองใหม่');activeWrites++;
+   try{const b=await body(req,MAX),id=hex(6),tracking=hex(24);
+     if(!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'เลือกบริการ 1 ถึง 30 รายการ');
+     await store('create',{id,trackingHash:hash(tracking),items:b.items.map(x=>({service:x?.service,option:x?.option,qty:x?.qty,note:typeof x?.note==='string'?x.note.slice(0,250):''})),file:b.file?{name:typeof b.file.name==='string'?b.file.name.slice(0,120):'',data:b.file.data}:null});
+     return json(res,{id,token:tracking},201);
+   }finally{activeWrites--;}
  }
  const track=/^\/api\/track\/([a-f0-9]{12})(\/qr)?$/.exec(p);
- if(m==='GET'&&track){const o=tracked(req,track[1]);if(!track[2])return json(res,view(o));if(o.state!=='confirmed'||!o.qr)fail(404,'ยังไม่พร้อมชำระ');const a=asset(o.qr);return binary(res,a.mime,a.bytes);}
+ if(m==='GET'&&track){
+   const t=req.headers['x-order-token'];if(typeof t!=='string'||!(/^[a-f0-9]{48}$/).test(t))fail(404,'ไม่พบออเดอร์');limit(req,'read',180,60000,1500);
+   const item=await store(track[2]?'payQR':'track',{id:track[1],trackingHash:hash(t)});return track[2]?file(res,item):json(res,item);
+ }
  if(p.startsWith('/api/owner/')){
-   if(!owner(req))fail(401,'กรุณาเข้าสู่ระบบ');
-   if(m==='POST'&&p==='/api/owner/logout'){await body(req);sessions.delete(cookie(req));setCookie(res,'',0);return json(res,{ok:true});}
-   if(m==='GET'&&p==='/api/owner/settings')return json(res,{line:get('line'),lineQR:!!get('lineQR'),payQR:!!get('payQR')});
-   if(m==='POST'&&p==='/api/owner/settings'){
-     const b=await body(req,6*1024*1024),line=String(b.line||'').trim();
-     if(line){let u;try{u=new URL(line);}catch{fail(400,'ลิงก์ LINE ไม่ถูกต้อง');}if(u.protocol!=='https:'||!['line.me','lin.ee'].includes(u.hostname)||u.username||u.password||u.port)fail(400,'ใช้ลิงก์ https ของ LINE ร้าน');}
-     const uploads=['lineQR','payQR'].filter(k=>b[k]).map(k=>[k,upload(b[k],2*1024*1024,true)]);
-     tx(()=>{put('line',line);for(const [k,f] of uploads){const id=hash(f.b);db.prepare('INSERT OR IGNORE INTO assets VALUES (?,?,?)').run(id,f.type,f.b);put(k,id);}});return json(res,{ok:true});
-   }
-   if(m==='GET'&&p==='/api/owner/orders'){const raw=new URL(req.url,'http://localhost').searchParams.get('page')||'1';const page=Math.max(1,Math.min(100000,Number(raw)||1));if(!Number.isInteger(page))fail(400,'เลขหน้าไม่ถูกต้อง');return json(res,{orders:db.prepare('SELECT * FROM orders ORDER BY created DESC,id DESC LIMIT 26 OFFSET ?').all((page-1)*25).map(view)});}
-   const match=/^\/api\/owner\/orders\/([a-f0-9]{12})\/(file|confirm|paid)$/.exec(p);
-   if(match){const [,id,action]=match;
-     if(m==='GET'&&action==='file'){const f=db.prepare('SELECT * FROM files WHERE id=?').get(id);if(!f)fail(404,'ไม่พบไฟล์');const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[f.mime];return binary(res,'application/octet-stream',f.bytes,`attachment; filename="${id}.${ext}"`);}
-     if(m==='POST'&&action!=='file'){const b=await body(req);const o=order(id);if(action==='confirm'){
-       if(o.state!=='pending')fail(409,'ออเดอร์นี้ยืนยันไปแล้ว');const qr=get('payQR');if(!qr)fail(409,'ตั้งค่า QR รับเงินของร้านก่อนยืนยัน');if(!Number.isSafeInteger(b.cents)||b.cents<1||b.cents>1000000000)fail(400,'ยอดไม่ถูกต้อง');db.prepare("UPDATE orders SET state='confirmed',cents=?,qr=? WHERE id=?").run(b.cents,qr,id);
-     }else{if(o.state!=='confirmed')fail(409,'ต้องยืนยันยอดก่อน');db.prepare("UPDATE orders SET state='paid' WHERE id=?").run(id);}return json(res,{ok:true});}
-   }
+   if((sessions.get(session(req))||0)<=Date.now())fail(401,'กรุณาเข้าสู่ระบบ');
+   if(m==='POST'&&p==='/api/owner/logout'){await body(req);sessions.delete(session(req));setCookie(res,'',0);return json(res,{ok:true});}
+   if(m==='GET'&&p==='/api/owner/orders')return json(res,await store('list',{page:Number(u.searchParams.get('page')||1)}));
+   if(m==='GET'&&p==='/api/owner/settings')return json(res,await store('settings'));
+   if(m==='POST'&&p==='/api/owner/settings'){const {line,lineQR,payQR}=await body(req,6*1024*1024);await store('saveSettings',{line,lineQR,payQR});return json(res,{ok:true});}
+   const a=/^\/api\/owner\/orders\/([a-f0-9]{12})\/(file|confirm|paid)$/.exec(p);
+   if(a){const [,id,action]=a;if(m==='GET'&&action==='file')return file(res,await store('file',{id}),id);if(m==='POST'&&action!=='file'){const {cents}=await body(req);await store(action,{id,cents});return json(res,{ok:true});}}
  }
  fail(404,'ไม่พบหน้านี้');
- }catch(e){if(res.headersSent){res.end();return;}const code=Number.isInteger(e.code)?e.code:500;if(code===500)console.error('Request failed:',e.code||e.name);json(res,{error:code===500?'ระบบขัดข้อง กรุณาลองใหม่':e.message},code);}
-});
-server.requestTimeout=60000;server.listen(Number(process.env.PORT)||3000,prod?'0.0.0.0':'127.0.0.1');
+}
+if(require.main===module){
+ if(password.length<16||!/^[a-f0-9]{64}$/i.test(token)||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint))throw Error('Set OWNER_PASSWORD (16+ characters), PROD_API_TOKEN (64 hex), and APPS_SCRIPT_EXEC_URL (/exec).');
+ const server=http.createServer((req,res)=>handle(req,res).catch(e=>{if(res.headersSent||res.destroyed)return res.end();const status=e.status||500;json(res,{error:status===500?'ระบบขัดข้อง กรุณาลองใหม่':e.message},status);}));
+ server.requestTimeout=60000;server.listen(Number(process.env.PORT)||3000,'0.0.0.0');
+}
+module.exports={handle};
