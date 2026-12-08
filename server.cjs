@@ -138,6 +138,7 @@ function createApp(env = process.env, send = fetch) {
     if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 30) return json(400, { ok: false, error: 'invalid_payload' });
     const requestId = typeof b.requestId === 'string' && UUID.test(b.requestId) ? b.requestId.toLowerCase() : randomUUID();
     const items = b.items.map(x => ({ service: x?.service, size: 'A4', option: x?.option, qty: x?.qty,
+      ...(x?.laminate !== undefined ? { laminate: x.laminate } : {}),
       ...(typeof x?.note === 'string' && x.note.trim() ? { note: x.note.trim().slice(0, 250) } : {}) }));
     const custName = typeof b.customer?.name === 'string' ? b.customer.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '';
     const custPhone = typeof b.customer?.phone === 'string' ? b.customer.phone.replace(/[\s-]/g, '') : '';
