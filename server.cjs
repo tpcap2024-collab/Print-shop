@@ -9,7 +9,7 @@ const nodePath = require('node:path');
 const MAX_BODY = 11 * 1024 * 1024; // ~8 MB file after base64 + items
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const KNOWN = ['invalid_payload', 'invalid_a4_item', 'print_file_required', 'invalid_file',
-  'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id'];
+  'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id', 'invalid_customer'];
 
 async function callAppsScript(env, send, payload) {
   const signal = AbortSignal.timeout(60000);
@@ -139,9 +139,13 @@ function createApp(env = process.env, send = fetch) {
     const requestId = typeof b.requestId === 'string' && UUID.test(b.requestId) ? b.requestId.toLowerCase() : randomUUID();
     const items = b.items.map(x => ({ service: x?.service, size: 'A4', option: x?.option, qty: x?.qty,
       ...(typeof x?.note === 'string' && x.note.trim() ? { note: x.note.trim().slice(0, 250) } : {}) }));
+    const custName = typeof b.customer?.name === 'string' ? b.customer.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '';
+    const custPhone = typeof b.customer?.phone === 'string' ? b.customer.phone.replace(/[\s-]/g, '') : '';
+    if (!custName || !/^0\d{8,9}$/.test(custPhone)) return json(400, { ok: false, error: 'invalid_customer' });
+    const customer = { name: custName, phone: custPhone };
     const file = b.file && typeof b.file.data === 'string' ? { data: b.file.data } : undefined;
     try {
-      const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'create_order', requestId, items, ...(file ? { file } : {}) });
+      const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'create_order', requestId, customer, items, ...(file ? { file } : {}) });
       if (r && r.ok === true) return json(201, { ok: true, orderId: r.orderId, estimateThb: r.estimateThb, requestId });
       const err = KNOWN.includes(r?.error) ? r.error : 'order_failed';
       return json(err.startsWith('busy') || err.startsWith('save_failed') ? 503 : 400, { ok: false, error: err, requestId });
@@ -197,6 +201,7 @@ async function api(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-T
 function showLogin(){$('dash').hidden=true;$('login').hidden=false;}
 function draw(){const L=$('list');L.replaceChildren();const show=orders.filter(o=>o.status===filter);if(!show.length){L.append(el('p','ไม่มีรายการ'));return;}
 for(const o of show){const a=el('article');const h=el('h3',o.orderId.slice(0,12)+'… ');h.append(el('span',T[o.status]||o.status,'badge '+o.status));a.append(h,el('p',new Date(o.createdAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})));
+if(o.customerName||o.customerPhone){const c=el('p');c.append(el('strong',o.customerName||'-'));if(o.customerPhone){c.append(' · ');const t=el('a',o.customerPhone);t.href='tel:'+o.customerPhone.replace(/[^0-9]/g,'');c.append(t);}a.append(c);}
 const ul=el('ul');for(const i of o.items)ul.append(el('li',i.label+' A4 / '+i.option+' / '+i.qty+' = '+i.amount+' บาท'+(i.note?' / '+i.note:'')));a.append(ul,el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'+(o.confirmedThb!=null?' · ยืนยัน '+o.confirmedThb+' บาท':'')));
 if(o.fileUrl){const f=el('a','เปิดไฟล์งาน (Google Drive)');f.href=o.fileUrl;f.target='_blank';f.rel='noopener noreferrer';a.append(f);}
 if(o.status==='pending'){const inp=el('input');inp.type='number';inp.min='0.01';inp.step='0.01';inp.value=o.estimateThb;inp.setAttribute('aria-label','ยอดที่ยืนยัน (บาท)');const b=el('button','ยืนยันยอด');b.type='button';
