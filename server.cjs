@@ -3,6 +3,8 @@
 // Env: APPS_SCRIPT_EXEC_URL, TEST_API_TOKEN, ALLOWED_ORIGIN (Static Site URL), ENABLE_TEST_PAGE=1 (optional)
 const http = require('node:http');
 const { randomUUID, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
+const fs = require('node:fs');
+const nodePath = require('node:path');
 
 const MAX_BODY = 11 * 1024 * 1024; // ~8 MB file after base64 + items
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -29,6 +31,8 @@ function createApp(env = process.env, send = fetch) {
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error('Set TEST_API_TOKEN.');
   const origin = (env.ALLOWED_ORIGIN || '').trim().replace(/\/$/, '');
   const hits = new Map();
+  const trackHits = new Map();
+  const qrFile = ['pay-qr.png', 'pay-qr.jpg'].map(f => nodePath.join(__dirname, f)).find(f => fs.existsSync(f));
   const ownerPass = env.OWNER_PASSWORD || '';
   const sessions = new Map(), loginFails = new Map();
   const sid = req => (/(?:^|;\s*)owner=([a-f0-9]{64})/.exec(req.headers.cookie || '') || [])[1];
@@ -65,6 +69,32 @@ function createApp(env = process.env, send = fetch) {
     if (req.method === 'GET' && path === '/health') return json(200, { ok: true });
     if (req.method === 'GET' && path === '/test-order' && env.ENABLE_TEST_PAGE === '1') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(TEST_PAGE);
+    }
+    if (req.method === 'GET' && path === '/track') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end(TRACK_PAGE);
+    }
+    if (req.method === 'GET' && path === '/pay-qr') {
+      if (!qrFile) return json(404, { ok: false, error: 'qr_not_set' });
+      res.writeHead(200, { 'Content-Type': qrFile.endsWith('.png') ? 'image/png' : 'image/jpeg', 'Cache-Control': 'public, max-age=300' });
+      return fs.createReadStream(qrFile).pipe(res);
+    }
+    if (req.method === 'POST' && path === '/api/track') {
+      const ip1 = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      const now = Date.now(), h = trackHits.get(ip1) || { n: 0, end: now + 3600000 };
+      if (h.end < now) { h.n = 0; h.end = now + 3600000; }
+      h.n++; trackHits.set(ip1, h);
+      if (trackHits.size > 5000) for (const [k, v] of trackHits) if (v.end < now) trackHits.delete(k);
+      if (h.n > 120) return json(429, { ok: false, error: 'too_many_requests' });
+      let b; try { b = await readJson(req, 1000); } catch { return json(400, { ok: false, error: 'invalid_request' }); }
+      const orderId = String(b && b.orderId || '').trim();
+      if (!/^ORD-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(orderId)) return json(404, { ok: false, error: 'order_not_found' });
+      try {
+        const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'get_order', orderId });
+        if (!r || r.ok !== true) return json(404, { ok: false, error: 'order_not_found' });
+        return json(200, { ok: true, orderId: r.orderId, createdAt: r.createdAt, status: r.status, estimateThb: r.estimateThb,
+          confirmedThb: r.confirmedThb, items: r.items, qr: r.status === 'confirmed' && !!qrFile });
+      } catch (e) { console.error('Track call failed:', e.message); return json(502, { ok: false, error: 'storage_unavailable_retry' }); }
     }
     if (req.method === 'GET' && path === '/owner') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
@@ -121,6 +151,33 @@ function createApp(env = process.env, send = fetch) {
     }
   });
 }
+
+const TRACK_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ติดตามออเดอร์</title>
+<style>body{margin:0;background:#f7f8f2;color:#12332a;font:16px/1.55 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:16px}
+section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding:16px;margin:12px 0}h1{font-size:1.4rem}
+button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
+input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
+.badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
+.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}[hidden]{display:none!important}</style>
+<main><h1>ติดตามออเดอร์</h1>
+<form id="f"><label for="id">เลขออเดอร์</label><input id="id" placeholder="ORD-..." autocomplete="off" required><button>ดูสถานะ</button></form>
+<p id="msg" role="status"></p><section id="box" hidden></section></main>
+<script>
+const $=id=>document.getElementById(id);const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+const T={pending:['รอร้านตรวจไฟล์และยืนยันยอด','ยังไม่ต้องชำระเงิน ร้านจะยืนยันยอดให้ก่อน กลับมาดูหน้านี้อีกครั้งภายหลัง'],confirmed:['รอชำระเงิน','สแกน QR แล้วโอนตามยอดด้านล่าง ร้านจะตรวจยอดเงินเข้าแล้วเริ่มงาน'],paid:['ชำระแล้ว','ร้านได้รับเงินแล้ว ขอบคุณที่ใช้บริการ']};
+async function show(id){$('msg').textContent='กำลังโหลด...';$('box').hidden=true;
+try{const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:id})});const o=await r.json();
+if(!o.ok){$('msg').textContent=o.error==='order_not_found'?'ไม่พบเลขออเดอร์นี้ ตรวจว่าคัดลอกมาครบ':'ระบบไม่ว่าง ลองใหม่อีกครั้ง';return;}
+history.replaceState(null,'','#'+o.orderId);const b=$('box'),t=T[o.status]||[o.status,''];b.replaceChildren();
+const h=el('h2');h.append(el('span',t[0],'badge '+o.status));b.append(h,el('p',t[1]),el('p','เลขออเดอร์ '+o.orderId));
+const ul=el('ul');for(const i of o.items)ul.append(el('li',i.label+' A4 / '+i.option+' / '+i.qty+' = '+i.amount+' บาท'));b.append(ul);
+if(o.confirmedThb!=null){b.append(el('p','ยอดที่ต้องชำระ'),el('p',o.confirmedThb.toLocaleString('th-TH',{minimumFractionDigits:2})+' บาท','amount'));}
+else b.append(el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'));
+if(o.status==='confirmed'){if(o.qr){const img=el('img');img.src='/pay-qr';img.alt='QR รับเงินของร้าน';img.className='qr';const a=el('a','บันทึกรูป QR','btn');a.href='/pay-qr';a.download='pay-qr';b.append(img,a,el('p','กรอกยอดเองในแอปธนาคารให้ตรงกับยอดด้านบน และตรวจชื่อผู้รับก่อนโอน'));}else b.append(el('p','ร้านยังไม่ได้ตั้งค่า QR กรุณาติดต่อร้านทาง LINE'));}
+b.hidden=false;$('msg').textContent='';}catch{$('msg').textContent='เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';}}
+$('f').addEventListener('submit',e=>{e.preventDefault();show($('id').value.trim());});
+const h=decodeURIComponent(location.hash.slice(1));if(h){$('id').value=h;show(h);}
+</script></html>`;
 
 const OWNER_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เจ้าของร้าน</title>
 <style>body{margin:0;background:#f7f8f2;color:#12332a;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:16px}
