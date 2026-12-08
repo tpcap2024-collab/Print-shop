@@ -22,10 +22,11 @@ dialog{overscroll-behavior:contain}dialog[open]{animation:sheet-in .2s ease-out}
 .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.service-row{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-items:stretch;padding:0;overflow:hidden;min-height:0}.service-row img{height:130px;border-radius:0}.service-row>span:not(.chevron){padding:10px 12px 14px}.service-row .chevron{display:none}.service-row:hover{box-shadow:0 4px 14px #08332a1f;transform:translateY(-2px)}.service-row{transition:transform .15s,box-shadow .15s}
 .layout{grid-template-columns:minmax(0,1fr) 320px}#copy:disabled{display:none}}
 
+.head-actions{display:flex;gap:6px;flex-shrink:0}@media(max-width:400px){.head-actions .action{padding:6px 9px;font-size:.88rem}.brand small{display:none}}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}.brand img{width:40px;height:40px;flex-shrink:0}.brand span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.brand strong{font-size:1.15rem}.brand small{color:#405c51;font-size:.8rem}
 .service-row .rate{color:#00664c;font-weight:700}.price-box{padding:10px;background:#e8f4ee;border-radius:8px;font-weight:700}
 </style>
-<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></header>
+<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
 <section class="hero"><div><div><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p></div><a class="action" href="#services">เลือกบริการ</a></div></section>
 <main><div class="layout"><section id="services"><h2>บริการของร้าน</h2><div id="cards"><section class="service-group" aria-labelledby="docTitle"><h3 id="docTitle">งานเอกสาร</h3><div class="cards" id="docCards"></div></section><section class="service-group" aria-labelledby="customTitle"><h3 id="customTitle">งานสั่งทำ</h3><div class="cards" id="customCards"></div></section></div></section>
 <aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้าขอราคา</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ เลือกบริการเพื่อเริ่มต้น</p><ul id="items"></ul><p id="total" class="price-box" aria-live="polite" hidden></p><p>ราคานี้สำหรับงาน A4 ตามรายการ ร้านจะยืนยันรายละเอียดก่อนเริ่มงาน</p><div class="actions"><button id="copy" type="button" disabled>คัดลอกรายการ</button><a id="line" class="action" hidden target="_blank" rel="noopener noreferrer">เปิด LINE ร้าน</a></div><p id="lineNote">ยังไม่ได้เชื่อม LINE ร้าน แต่ทดลองคัดลอกข้อความได้</p><label id="summaryLabel" for="summary" hidden>ข้อความขอราคา</label><textarea id="summary" rows="6" readonly hidden></textarea><form id="orderForm" hidden style="margin-top:12px;padding-top:10px;border-top:1px solid #c9ded3"><label for="orderFile">แนบไฟล์งาน (PDF, JPG, PNG ไม่เกิน 8 MB)</label><input id="orderFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><p id="fileHint">งานปริ้นต้องแนบไฟล์ 1 ไฟล์ต่อออเดอร์ ถ้ามีหลายไฟล์ให้รวมเป็น PDF</p><button id="sendOrder" type="submit" style="width:100%;justify-content:center">ส่งออเดอร์ให้ร้านตรวจ</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="price-box" hidden><p style="margin:0 0 8px">เลขออเดอร์ <span id="doneId" style="overflow-wrap:anywhere"></span></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตามออเดอร์ / ชำระเงิน</a><button type="button" id="copyId" class="light">คัดลอกเลขออเดอร์</button></div><p style="margin:8px 0 0;font-weight:400">บันทึกลิงก์นี้ไว้ เมื่อร้านยืนยันยอดแล้ว QR ชำระเงินจะแสดงในหน้าติดตาม</p></div></aside></div>
@@ -38,6 +39,10 @@ dialog{overscroll-behavior:contain}dialog[open]{animation:sheet-in .2s ease-out}
 const SHOP={name:'ร้านปริ้นดี',tagline:'ปริ้นออนไลน์',lineUrl:''};
 const API_URL='https://print-shop-api-4mpl.onrender.com/api/orders';
 const TRACK_URL='https://print-shop-api-4mpl.onrender.com/track';
+const ORDER_KEY='printdee_orders';
+function savedOrders(){try{const a=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(a)?a.filter(x=>/^ORD-[0-9a-f-]{36}$/.test(x)):[];}catch{return [];}}
+function setTrackHead(){const a=savedOrders();document.getElementById('trackHead').href=TRACK_URL+(a.length?'#'+encodeURIComponent(a[0]):'');}
+function saveOrder(id){try{localStorage.setItem(ORDER_KEY,JSON.stringify([id,...savedOrders().filter(x=>x!==id)].slice(0,5)));}catch{}setTrackHead();}
 let orderRequestId=null;
 const catalog=[['ถ่ายเอกสาร','เลือกขาวดำหรือสี','หน้า',['ขาวดำ','สี']],['ปริ้นงานจากไฟล์','เลือกขาวดำหรือสี และระบุจำนวนหน้า','หน้า',['ขาวดำ','สี']],['เคลือบเอกสาร','เลือกเคลือบบางหรือหนา','แผ่น',['เคลือบเอกสาร']],['โปสเตอร์','ปริ้นจากไฟล์ หรือให้ร้านออกแบบพร้อมเคลือบ','แผ่น',['ปริ้นจากไฟล์','ปริ้นจากไฟล์พร้อมเคลือบ','ออกแบบ ปริ้น และเคลือบ']],['นามบัตร','ใช้แบบที่มีอยู่แล้ว หรือให้ร้านช่วยออกแบบ','ใบ',['มีไฟล์พร้อมพิมพ์','ให้ร้านออกแบบ']],['สติกเกอร์','ระบุขนาดและวัสดุที่ต้องการ','ชิ้น',['มีไฟล์พร้อมพิมพ์','ให้ร้านออกแบบ']]];
 const rates=[{'ขาวดำ':1,'สี':4},{'ขาวดำ':2,'สี':8},{'บาง':10,'หนา':15}];
@@ -106,10 +111,11 @@ $('orderForm').addEventListener('submit',async e=>{
     let j={};try{j=await res.json();}catch{}
     if(j.ok){
       const msg='ส่งออเดอร์แล้ว เลขออเดอร์ '+j.orderId+' ยอดเบื้องต้น '+money(j.estimateThb)+' ร้านจะตรวจไฟล์และยืนยันยอดก่อนชำระเงิน';
-      cart.length=0;orderRequestId=null;$('orderFile').value='';render();$('status').textContent=msg;$('doneId').textContent=j.orderId;$('trackLink').href=TRACK_URL+'#'+encodeURIComponent(j.orderId);$('orderDone').hidden=false;
+      cart.length=0;orderRequestId=null;$('orderFile').value='';render();$('status').textContent=msg;$('doneId').textContent=j.orderId;$('trackLink').href=TRACK_URL+'#'+encodeURIComponent(j.orderId);$('orderDone').hidden=false;saveOrder(j.orderId);
     }else{$('status').textContent=(ORDER_ERRORS[j.error]||'ส่งไม่สำเร็จ กรุณากดส่งอีกครั้ง')+(j.error?' ('+j.error+')':'');}
   }catch{$('status').textContent='เชื่อมต่อไม่ได้ กรุณากดส่งอีกครั้ง ระบบจะไม่สร้างออเดอร์ซ้ำ';}
   finally{btn.disabled=false;}
 });
+setTrackHead();
 </script>
 </html>
