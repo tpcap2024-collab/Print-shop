@@ -197,7 +197,7 @@ section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding
 button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
 input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
 .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid,.delivered{background:#d1fae5}.processing{background:#fff2cc}.ready{background:#d1fae5}
-.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}.pickup{margin-top:18px;padding:14px;border-radius:12px;background:#e8f4ee}.pickup p{margin:0 0 10px}.pickup .btn{width:100%;text-align:center}[hidden]{display:none!important}</style>
+.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}.pickup{margin-top:16px;padding:14px;border-radius:12px;background:#e8f4ee;box-sizing:border-box}.pickup p{margin:0 0 12px;line-height:1.5}.pickup .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:10px 14px;box-sizing:border-box;text-align:center;line-height:1.4;border-radius:10px;white-space:normal}[hidden]{display:none!important}</style>
 <main><h1>ติดตามออเดอร์</h1>
 <form id="f"><label for="id">เลขออเดอร์</label><input id="id" placeholder="ORD-..." autocomplete="off" required><button>ดูสถานะ</button></form>
 <p id="msg" role="status"></p><section id="box" hidden></section></main>
