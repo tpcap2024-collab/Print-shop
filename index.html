@@ -56,13 +56,26 @@ header{position:sticky;top:0;z-index:5;background:var(--paper);box-shadow:0 0 0 
 
 .grp-note{font-weight:400;font-size:.8rem;color:#5a7268;background:#eef5f1;border-radius:20px;padding:2px 8px;margin-left:4px}
 .calc-note{margin:0;padding:0 16px calc(12px + env(safe-area-inset-bottom));background:#fff;color:#5a7268;font-size:.88rem}
+
+.cart-list li{flex-wrap:wrap}.ci-file{flex-basis:100%;display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0}
+.ci-file .ci-fname{flex:1;min-width:0;font-size:.85rem;color:#12332a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci-file button{min-height:34px;padding:4px 10px;font-size:.85rem}.ci-attach{background:#fff4d6!important;color:#7a4d00!important;border:1px dashed #d9a400!important}
+.ci-file small{color:#5a7268;font-size:.78rem}
+#preview{padding:0;width:min(900px,calc(100% - 24px));height:min(90vh,900px);overflow:hidden}#preview::before{display:none}
+#preview[open]{display:flex;flex-direction:column}.pv-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e3ece7}
+.pv-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pv-head .action{min-height:36px;padding:4px 10px;font-size:.85rem}
+.pv-body{flex:1;overflow:auto;background:#eef2f0;display:flex;align-items:flex-start;justify-content:center}
+.pv-body img{max-width:100%;height:auto;display:block;margin:auto}.pv-body iframe{width:100%;height:100%;border:0;background:#fff}
+@media(max-width:720px){#preview{inset:0;width:100%;height:100%;height:100dvh;max-height:100dvh;max-width:none;margin:0;border:0;border-radius:0}.pv-head{padding-top:calc(10px + env(safe-area-inset-top))}}
 </style>
 <header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
 <section class="hero"><div><div><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p></div><a class="action" href="#services">เลือกบริการ</a></div></section>
 <main><div class="layout"><section id="services"><h2>บริการของร้าน</h2><div id="cards"><section class="service-group" aria-labelledby="docTitle"><h3 id="docTitle">งานเอกสาร</h3><div class="cards" id="docCards"></div></section><section class="service-group" aria-labelledby="calcTitle"><h3 id="calcTitle">คำนวณราคา <small class="grp-note">ทำที่ร้าน</small></h3><div class="cards" id="calcCards"></div></section><section class="service-group" aria-labelledby="customTitle"><h3 id="customTitle">งานสั่งทำ</h3><div class="cards" id="customCards"></div></section></div></section>
-<aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้า</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ</p><ul id="items" class="cart-list"></ul><p id="total" class="cart-total" aria-live="polite" hidden></p><form id="orderForm" class="cart-form" hidden><input id="custName" autocomplete="name" maxlength="60" required placeholder="ชื่อผู้สั่ง" aria-label="ชื่อผู้สั่ง"><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" required placeholder="เบอร์โทร" aria-label="เบอร์โทรติดต่อกลับ"><label for="orderFile" id="fileLabel">ไฟล์งาน <small>PDF/JPG/PNG ไม่เกิน 8 MB</small></label><input id="orderFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><button id="sendOrder" type="submit">ส่งออเดอร์</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="cart-done" hidden><p>✓ ส่งแล้ว รอร้านยืนยันยอด</p><p class="done-id" id="doneId"></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตาม / ชำระเงิน</a><button type="button" id="copy" class="light">คัดลอก</button><a id="line" class="action light" hidden target="_blank" rel="noopener noreferrer">LINE ร้าน</a></div></div></aside></div>
+<aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้า</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ</p><ul id="items" class="cart-list"></ul><p id="total" class="cart-total" aria-live="polite" hidden></p><form id="orderForm" class="cart-form" hidden><input id="custName" autocomplete="name" maxlength="60" required placeholder="ชื่อผู้สั่ง" aria-label="ชื่อผู้สั่ง"><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" required placeholder="เบอร์โทร" aria-label="เบอร์โทรติดต่อกลับ"><button id="sendOrder" type="submit">ส่งออเดอร์</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="cart-done" hidden><p>✓ ส่งแล้ว รอร้านยืนยันยอด</p><p class="done-id" id="doneId"></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตาม / ชำระเงิน</a><button type="button" id="copy" class="light">คัดลอก</button><a id="line" class="action light" hidden target="_blank" rel="noopener noreferrer">LINE ร้าน</a></div></div></aside></div>
 </main>
 <dialog id="modal" aria-labelledby="jobTitle"><form id="job"><div class="sh-head"><button type="button" id="close" class="sh-x" aria-label="ปิด">✕</button><div><h2 id="jobTitle"></h2><small>กระดาษ A4</small></div></div><div class="sh-body"><p class="sh-label" id="optLabel">เลือกแบบ</p><div id="optButtons" class="seg" role="group" aria-labelledby="optLabel"></div><select id="option" required hidden></select><div id="lamWrap" hidden><p class="sh-label" id="lamLabel">เคลือบด้วยไหม</p><div id="lamButtons" class="seg seg3" role="group" aria-labelledby="lamLabel"></div></div><label class="sh-label" id="qtyLabel" for="qty">จำนวน</label><div class="stepper"><button type="button" id="minus" aria-label="ลดจำนวน">−</button><input id="qty" type="number" value="1" min="1" max="100000" step="1" inputmode="numeric" required><button type="button" id="plus" aria-label="เพิ่มจำนวน">+</button></div><details id="noteBox"><summary>เพิ่มหมายเหตุ (ไม่บังคับ)</summary><textarea id="note" maxlength="250" rows="2" placeholder="เช่น วันที่ต้องการรับงาน" aria-label="หมายเหตุ"></textarea></details></div><div class="sh-foot"><div class="sh-total"><small id="calc"></small><strong id="estimate" aria-live="polite"></strong></div><button type="submit" id="addCart">เพิ่มลงตะกร้า</button><button type="button" id="calcDone" class="light" hidden>ปิด</button></div><p id="calcNote" class="calc-note" hidden>นำเอกสารมาที่ร้าน ชำระที่หน้าร้าน</p></form></dialog>
+<input id="pickFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
+<dialog id="preview" aria-labelledby="pvName"><div class="pv-head"><strong id="pvName"></strong><a id="pvOpen" class="action light" target="_blank" rel="noopener">เปิดแท็บใหม่</a><button type="button" id="pvClose" class="sh-x" aria-label="ปิด">✕</button></div><div id="pvBody" class="pv-body"></div></dialog>
 <div id="cartBar" hidden><button type="button" id="mobileCart">ดูตะกร้า (<span id="mobileCount">0</span>)</button></div>
 <dialog id="cartSheet" aria-labelledby="cartTitle"></dialog>
 <dialog id="contactSheet" aria-labelledby="contactTitle"><h2 id="contactTitle"></h2><p>สอบถามรายละเอียดและราคากับร้านทาง LINE</p><p id="contactNote">ยังไม่ได้ใส่ลิงก์ LINE ร้าน</p><div class="actions"><a id="contactLine" class="action" hidden target="_blank" rel="noopener noreferrer">เปิดแชทร้าน</a><button type="button" class="light" id="contactClose">ปิด</button></div></dialog>
@@ -124,7 +137,20 @@ catalog.forEach((item,i)=>{
   b.append(image,text,arrow);b.addEventListener('click',()=>openJob(i));$(i===1?'docCards':(i===0||i===2)?'calcCards':'customCards').append(b);
 });
 
-function render(){const has=cart.length>0;const total=cart.reduce((sum,item)=>sum+item.total,0);$('total').hidden=!has;$('total').replaceChildren(make('span','รวม'),make('span',money(total)));$('count').textContent=cart.length;$('mobileCount').textContent=cart.length;$('cartBar').hidden=!has;document.body.classList.toggle('has-cart',has);$('empty').hidden=has||!$('orderDone').hidden;$('orderForm').hidden=!has;$('orderFile').required=cart.some(x=>x.service===1);$('fileLabel').hidden=$('orderFile').hidden=!cart.some(x=>x.service===1);$('items').replaceChildren();cart.forEach((it,i)=>{const row=make('li');const t=make('div');t.className='ci-text';t.append(make('strong',catalog[it.service][0]+(it.laminate?' + เคลือบ'+it.laminate:'')),make('small',it.option+' · '+it.qty.toLocaleString('th-TH')+' '+catalog[it.service][2]));const p=make('span',money(it.total));p.className='ci-price';const b=make('button','✕');b.type='button';b.className='ci-x';b.setAttribute('aria-label','ลบ '+catalog[it.service][0]);b.addEventListener('click',()=>{cart.splice(i,1);orderRequestId=null;render();$('status').textContent='';($('items').querySelector('button')||(cartSheet.open?$('cartClose'):$('cards').querySelector('button'))).focus()});row.append(t,p,b);$('items').append(row)});}
+function render(){const has=cart.length>0;const total=cart.reduce((sum,item)=>sum+item.total,0);$('total').hidden=!has;$('total').replaceChildren(make('span','รวม'),make('span',money(total)));$('count').textContent=cart.length;$('mobileCount').textContent=cart.length;$('cartBar').hidden=!has;document.body.classList.toggle('has-cart',has);$('empty').hidden=has||!$('orderDone').hidden;$('orderForm').hidden=!has;$('items').replaceChildren();cart.forEach((it,i)=>{const row=make('li');const t=make('div');t.className='ci-text';t.append(make('strong',catalog[it.service][0]+(it.laminate?' + เคลือบ'+it.laminate:'')),make('small',it.option+' · '+it.qty.toLocaleString('th-TH')+' '+catalog[it.service][2]));const p=make('span',money(it.total));p.className='ci-price';const b=make('button','✕');b.type='button';b.className='ci-x';b.setAttribute('aria-label','ลบ '+catalog[it.service][0]);b.addEventListener('click',()=>{cart.splice(i,1);orderRequestId=null;render();$('status').textContent='';($('items').querySelector('button')||(cartSheet.open?$('cartClose'):$('cards').querySelector('button'))).focus()});row.append(t,p,b);if(it.service===1){const f=make('div');f.className='ci-file';if(it.file){const n=make('span','📄 '+it.file.name);n.className='ci-fname';const v=make('button','👁 ดู');v.type='button';v.className='light';v.setAttribute('aria-label','ดูตัวอย่าง '+it.file.name);v.addEventListener('click',()=>preview(it.file));const c=make('button','เปลี่ยน');c.type='button';c.className='light';c.addEventListener('click',()=>pickFor(it));f.append(n,v,c);}else{const a=make('button','📎 แนบไฟล์งาน');a.type='button';a.className='ci-attach';a.addEventListener('click',()=>pickFor(it));f.append(a,make('small','PDF/JPG/PNG ≤ 8 MB'));}row.append(f);}$('items').append(row)});}
+let pickTarget=null;
+function pickFor(it){pickTarget=it;$('pickFile').value='';$('pickFile').click();}
+$('pickFile').addEventListener('change',()=>{const f=$('pickFile').files[0];const it=pickTarget;pickTarget=null;if(!f||!it||!cart.includes(it))return;
+  if(!/\.(pdf|jpe?g|png)$/i.test(f.name)){$('status').textContent='รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG';return;}
+  if(f.size>8*1024*1024){$('status').textContent='ไฟล์ '+f.name+' ใหญ่เกิน 8 MB';return;}
+  it.file=f;orderRequestId=null;$('status').textContent='';render();});
+let pvUrl=null;
+function preview(file){if(pvUrl)URL.revokeObjectURL(pvUrl);pvUrl=URL.createObjectURL(file);$('pvName').textContent=file.name;$('pvOpen').href=pvUrl;const body=$('pvBody');
+  if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){const fr=make('iframe');fr.src=pvUrl;fr.title='ตัวอย่าง '+file.name;body.replaceChildren(fr);}
+  else{const im=make('img');im.src=pvUrl;im.alt='ตัวอย่าง '+file.name;body.replaceChildren(im);}
+  $('preview').showModal();}
+$('pvClose').addEventListener('click',()=>$('preview').close());
+$('preview').addEventListener('close',()=>{$('pvBody').replaceChildren();if(pvUrl){URL.revokeObjectURL(pvUrl);pvUrl=null;}});
 $('close').addEventListener('click',()=>$('modal').close());
 $('calcDone').addEventListener('click',()=>$('modal').close());
 $('job').addEventListener('submit',e=>{
@@ -132,30 +158,31 @@ $('job').addEventListener('submit',e=>{
   const price=base+(laminate?rates[2][laminate]:0);
   const item=catalog[active], total=n*price;
   const text=[item[0]+' A4',option+(laminate?' + เคลือบ'+laminate:''),n.toLocaleString('th-TH')+' '+item[2]+' × '+money(price)+' = '+money(total),$('note').value.trim()].filter(Boolean).join(' / ');
-  cart.push({text,total,service:active,option,laminate,qty:n,note:$('note').value.trim()});orderRequestId=null;$('orderDone').hidden=true;lastOrder=null;$('modal').close();render();$('status').textContent='';
+  cart.push({text,total,service:active,option,laminate,qty:n,note:$('note').value.trim(),file:null});orderRequestId=null;$('orderDone').hidden=true;lastOrder=null;$('modal').close();render();$('status').textContent='';
 });
 let lastOrder=null;
 $('copy').addEventListener('click',async()=>{if(!lastOrder)return;const t=['เลขออเดอร์: '+lastOrder.id,'ชื่อ: '+lastOrder.name,...lastOrder.lines,'รวม '+money(lastOrder.total)].join('\n');try{await navigator.clipboard.writeText(t);$('status').textContent='คัดลอกแล้ว';}catch{$('status').textContent='คัดลอกไม่ได้ กรุณาจดเลขออเดอร์ไว้';}});
-const ORDER_ERRORS={invalid_customer:'กรุณากรอกชื่อและเบอร์โทรให้ถูกต้อง',print_file_required:'งานปริ้นต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์ใหญ่เกิน 8 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
-$('orderFile').addEventListener('change',()=>{orderRequestId=null;});
+const ORDER_ERRORS={invalid_customer:'กรุณากรอกชื่อและเบอร์โทรให้ถูกต้อง',print_file_required:'งานปริ้นทุกรายการต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์รวมกันใหญ่เกิน 20 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
 $('orderForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!cart.length)return;
-  const f=$('orderFile').files[0],btn=$('sendOrder');
-  if(f&&f.size>8*1024*1024){$('status').textContent='ไฟล์ใหญ่เกิน 8 MB';return;}
+  const btn=$('sendOrder');
+  const needs=cart.filter(x=>x.service===1);
+  if(needs.some(x=>!x.file)){$('status').textContent='กรุณาแนบไฟล์ให้ครบทุกรายการปริ้น';(document.querySelector('.ci-attach')||$('items')).focus();return;}
+  if(needs.reduce((a,x)=>a+x.file.size,0)>20*1024*1024){$('status').textContent='ไฟล์รวมกันใหญ่เกิน 20 MB กรุณาแยกเป็นหลายออเดอร์';return;}
   const name=$('custName').value.trim(),phone=$('custPhone').value.replace(/[\s-]/g,'');
   if(!name){$('status').textContent='กรุณากรอกชื่อผู้สั่ง';$('custName').focus();return;}
   if(!/^0\d{8,9}$/.test(phone)){$('status').textContent='กรุณากรอกเบอร์โทร 9–10 หลัก ขึ้นต้นด้วย 0';$('custPhone').focus();return;}
   btn.disabled=true;$('status').textContent='กำลังส่ง... (ครั้งแรกอาจนานถึง 1 นาที)';
   try{
-    const data=f?await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f);}):null;
+    const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f);});
+    const datas=await Promise.all(cart.map(x=>x.service===1&&x.file?read(x.file):null));
     if(!orderRequestId)orderRequestId=crypto.randomUUID();
-    const body={requestId:orderRequestId,customer:{name,phone},items:cart.map(({service,option,laminate,qty,note})=>({service,option,qty,...(laminate?{laminate}:{}),...(note?{note}:{})}))};
-    if(data)body.file={data};
+    const body={requestId:orderRequestId,customer:{name,phone},items:cart.map(({service,option,laminate,qty,note},i)=>({service,option,qty,...(laminate?{laminate}:{}),...(note?{note}:{}),...(datas[i]?{file:{data:datas[i]}}:{})}))};
     const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     let j={};try{j=await res.json();}catch{}
     if(j.ok){
       lastOrder={id:j.orderId,name,total:cart.reduce((a,x)=>a+x.total,0),lines:cart.map((x,i)=>(i+1)+'. '+catalog[x.service][0]+(x.laminate?' + เคลือบ'+x.laminate:'')+' '+x.option+' '+x.qty+' '+catalog[x.service][2]+' = '+money(x.total))};const msg='';
-      cart.length=0;orderRequestId=null;$('orderFile').value='';$('custName').value='';$('custPhone').value='';render();$('status').textContent=msg;$('doneId').textContent=j.orderId;$('trackLink').href=TRACK_URL+'#'+encodeURIComponent(j.orderId);$('orderDone').hidden=false;saveOrder(j.orderId);$('empty').hidden=true;
+      cart.length=0;orderRequestId=null;$('custName').value='';$('custPhone').value='';render();$('status').textContent=msg;$('doneId').textContent=j.orderId;$('trackLink').href=TRACK_URL+'#'+encodeURIComponent(j.orderId);$('orderDone').hidden=false;saveOrder(j.orderId);$('empty').hidden=true;
     }else{$('status').textContent=(ORDER_ERRORS[j.error]||'ส่งไม่สำเร็จ กรุณากดส่งอีกครั้ง')+(j.error?' ('+j.error+')':'');}
   }catch{$('status').textContent='เชื่อมต่อไม่ได้ กรุณากดส่งอีกครั้ง ระบบจะไม่สร้างออเดอร์ซ้ำ';}
   finally{btn.disabled=false;}
