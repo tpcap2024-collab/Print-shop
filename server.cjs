@@ -37,7 +37,7 @@ function createApp(env = process.env, send = fetch) {
   const sessions = new Map(), loginFails = new Map();
   const sid = req => (/(?:^|;\s*)owner=([a-f0-9]{64})/.exec(req.headers.cookie || '') || [])[1];
   const isOwner = req => { const t = sid(req), e = t && sessions.get(t); if (!e || e < Date.now()) { if (t) sessions.delete(t); return false; } return true; };
-  const passOk = p => typeof p === 'string' && ownerPass.length >= 12 &&
+  const passOk = p => typeof p === 'string' && ownerPass.length >= 6 &&
     timingSafeEqual(createHash('sha256').update(p).digest(), createHash('sha256').update(ownerPass).digest());
   async function readJson(req, max) {
     let size = 0; const chunks = [];
