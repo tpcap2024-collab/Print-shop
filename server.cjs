@@ -284,13 +284,24 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 main{padding:12px}.stats{gap:8px}.stat{padding:10px}.stat b{font-size:1.15rem}.wrap{background:none;border:0;overflow:visible}table{min-width:0}
 thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;background:#fff;border:1px solid #dde8e2;border-radius:12px;margin-bottom:10px;padding:6px 4px}
 td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c-act .act{justify-content:stretch}td.c-act .act>*{flex:1}td.c-act input{width:auto}}
+
+/* Owner page layout: separate navigation from order statuses */
+.top-in{max-width:1400px;gap:12px}.top .owner-nav{margin-right:auto}
+.order-controls{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:center;margin-bottom:16px}
+.status-strip{min-width:0}.order-controls .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:transparent;padding:0}
+.order-controls .tabs button{display:flex;justify-content:center;align-items:center;gap:6px;white-space:normal;text-align:center;min-height:52px;padding:8px 10px;border:1px solid #d9e6df;background:#fff;color:#12332a;border-radius:12px;font-weight:700}
+.order-controls .tabs button[aria-pressed=true]{background:#e8f4ee;border-color:#00664c;box-shadow:inset 0 0 0 1px #00664c}
+.order-controls .tabs .n{margin-left:0;flex-shrink:0}
+.order-controls .search{display:block;max-width:none;margin:0;flex-basis:auto;order:initial}.order-controls .search input{border:1px solid #c9ded3;background:#fff;min-height:48px}
+@media(max-width:900px){.order-controls{display:block}.status-strip{overflow-x:auto;scrollbar-width:thin;margin-bottom:12px}.order-controls .tabs{display:flex;flex-wrap:nowrap;width:max-content;gap:8px}.order-controls .tabs button{flex:none;min-width:150px;max-width:200px}.order-controls .search{width:100%}}
 </style>
 <header class="top" id="top" hidden><div class="top-in"><h1>ร้านปริ้นดี<small>เจ้าของร้าน</small></h1>
-<nav class="owner-nav" aria-label="เมนูเจ้าของร้าน"><button type="button" id="ordersBtn" aria-current="page">📦 จัดการออเดอร์ <span id="navPending">0</span></button><button type="button" id="calBtn" aria-current="false">📅 จัดการปฏิทิน</button></nav><div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยันออเดอร์<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระเงิน<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">รอดำเนินการ<span class="n" id="n-paid">0</span></button><button type="button" data-f="processing" aria-pressed="false">กำลังดำเนินการ<span class="n" id="n-processing">0</span></button><button type="button" data-f="ready" aria-pressed="false">ออเดอร์พร้อมส่งมอบ<span class="n" id="n-ready">0</span></button><button type="button" data-f="delivered" aria-pressed="false">ส่งมอบเรียบร้อย<span class="n" id="n-delivered">0</span></button></div>
-<div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div>
+<nav class="owner-nav" aria-label="เมนูเจ้าของร้าน"><button type="button" id="ordersBtn" aria-current="page">📦 จัดการออเดอร์ <span id="navPending">0</span></button><button type="button" id="calBtn" aria-current="false">📅 จัดการปฏิทิน</button></nav>
+
 <button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
 <form id="login" class="login" hidden><h1 style="margin-top:0;font-size:1.3rem">ร้านปริ้นดี · เจ้าของร้าน</h1><label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button><p id="lmsg" role="status"></p></form>
 <main id="dash" hidden>
+<div id="orderControls" class="order-controls"><div class="status-strip"><div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยันออเดอร์<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระเงิน<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">รอดำเนินการ<span class="n" id="n-paid">0</span></button><button type="button" data-f="processing" aria-pressed="false">กำลังดำเนินการ<span class="n" id="n-processing">0</span></button><button type="button" data-f="ready" aria-pressed="false">ออเดอร์พร้อมส่งมอบ<span class="n" id="n-ready">0</span></button><button type="button" data-f="delivered" aria-pressed="false">ส่งมอบเรียบร้อย<span class="n" id="n-delivered">0</span></button></div></div><div class="order-search"><div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div></div></div>
 <div class="stats"><div class="stat"><small>รอยืนยันยอด</small><b id="s1">0</b></div><div class="stat"><small>ยอดรอชำระ</small><b id="s2">0 บาท</b></div><div class="stat"><small>ชำระแล้ววันนี้</small><b id="s3">0 บาท</b></div></div>
 <p id="msg" role="status" aria-live="polite"></p>
 <div class="wrap"><table><thead><tr><th>เลขออเดอร์</th><th>เวลาสั่ง</th><th>ลูกค้า</th><th>รายการ</th><th>ไฟล์</th><th class="num">ยอด</th><th class="num" id="actHead">ยืนยันยอด</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>ไม่มีรายการ</div></div>
@@ -363,7 +374,7 @@ function showHours(on){
   $('ordersBtn').setAttribute('aria-current',on?'false':'page');
   $('calBtn').setAttribute('aria-current',on?'page':'false');
   $('hoursPanel').hidden=!on;
-  document.querySelectorAll('#dash>.stats,#dash>.wrap,.tabs,.search').forEach(x=>x.hidden=on);
+  document.querySelectorAll('#dash>.stats,#dash>.wrap,#orderControls').forEach(x=>x.hidden=on);
   if(on&&!hp)hpLoad();
 }
 function navigateOwner(on){
