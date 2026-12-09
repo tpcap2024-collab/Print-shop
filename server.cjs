@@ -6,7 +6,7 @@ const { randomUUID, randomBytes, createHash, timingSafeEqual } = require('node:c
 const fs = require('node:fs');
 const nodePath = require('node:path');
 
-const MAX_BODY = 11 * 1024 * 1024; // ~8 MB file after base64 + items
+const MAX_BODY = 28 * 1024 * 1024; // up to 20 MB of files (base64) + items
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const KNOWN = ['invalid_payload', 'invalid_a4_item', 'print_file_required', 'invalid_file',
   'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id', 'invalid_customer'];
@@ -138,6 +138,7 @@ function createApp(env = process.env, send = fetch) {
     if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 30) return json(400, { ok: false, error: 'invalid_payload' });
     const requestId = typeof b.requestId === 'string' && UUID.test(b.requestId) ? b.requestId.toLowerCase() : randomUUID();
     const items = b.items.map(x => ({ service: x?.service, size: 'A4', option: x?.option, qty: x?.qty,
+      ...(x?.file && typeof x.file.data === 'string' ? { file: { data: x.file.data } } : {}),
       ...(x?.laminate !== undefined ? { laminate: x.laminate } : {}),
       ...(typeof x?.note === 'string' && x.note.trim() ? { note: x.note.trim().slice(0, 250) } : {}) }));
     const custName = typeof b.customer?.name === 'string' ? b.customer.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '';
@@ -203,8 +204,8 @@ function showLogin(){$('dash').hidden=true;$('login').hidden=false;}
 function draw(){const L=$('list');L.replaceChildren();const show=orders.filter(o=>o.status===filter);if(!show.length){L.append(el('p','ไม่มีรายการ'));return;}
 for(const o of show){const a=el('article');const h=el('h3',o.orderId.slice(0,12)+'… ');h.append(el('span',T[o.status]||o.status,'badge '+o.status));a.append(h,el('p',new Date(o.createdAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})));
 if(o.customerName||o.customerPhone){const c=el('p');c.append(el('strong',o.customerName||'-'));if(o.customerPhone){c.append(' · ');const t=el('a',o.customerPhone);t.href='tel:'+o.customerPhone.replace(/[^0-9]/g,'');c.append(t);}a.append(c);}
-const ul=el('ul');for(const i of o.items)ul.append(el('li',i.label+' A4 / '+i.option+' / '+i.qty+' = '+i.amount+' บาท'+(i.note?' / '+i.note:'')));a.append(ul,el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'+(o.confirmedThb!=null?' · ยืนยัน '+o.confirmedThb+' บาท':'')));
-if(o.fileUrl){const f=el('a','เปิดไฟล์งาน (Google Drive)');f.href=o.fileUrl;f.target='_blank';f.rel='noopener noreferrer';a.append(f);}
+const ul=el('ul');for(const i of o.items){const li=el('li',i.label+' A4 / '+i.option+' / '+i.qty+' = '+i.amount+' บาท'+(i.note?' / '+i.note:''));if(i.fileId&&/^[A-Za-z0-9_-]+$/.test(i.fileId)){const f=el('a',' 📄 เปิดไฟล์');f.href='https://drive.google.com/file/d/'+i.fileId+'/view';f.target='_blank';f.rel='noopener noreferrer';li.append(f);}ul.append(li);}a.append(ul,el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'+(o.confirmedThb!=null?' · ยืนยัน '+o.confirmedThb+' บาท':'')));
+if(o.fileUrl&&!o.items.some(i=>i.fileId)){const f=el('a','เปิดไฟล์งาน (Google Drive)');f.href=o.fileUrl;f.target='_blank';f.rel='noopener noreferrer';a.append(f);}
 if(o.status==='pending'){const inp=el('input');inp.type='number';inp.min='0.01';inp.step='0.01';inp.value=o.estimateThb;inp.setAttribute('aria-label','ยอดที่ยืนยัน (บาท)');const b=el('button','ยืนยันยอด');b.type='button';
 b.onclick=async()=>{const v=inp.valueAsNumber;if(!(v>0)){$('msg').textContent='ใส่ยอดให้ถูกต้อง';return;}if(!confirm('ยืนยันยอด '+v+' บาท?'))return;b.disabled=true;try{await api('/api/owner/confirm',{orderId:o.orderId,confirmedThb:v});$('msg').textContent='ยืนยันยอดแล้ว';await load();}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;b.disabled=false;}};
 a.append(el('p','ยอดที่ยืนยัน (บาท)'),inp,b);}
