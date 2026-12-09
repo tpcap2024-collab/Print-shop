@@ -185,39 +185,89 @@ $('f').addEventListener('submit',e=>{e.preventDefault();show($('id').value.trim(
 const h=decodeURIComponent(location.hash.slice(1));if(h){$('id').value=h;show(h);}
 </script></html>`;
 
-const OWNER_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เจ้าของร้าน</title>
-<style>body{margin:0;background:#f7f8f2;color:#12332a;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:16px}
-h1{font-size:1.4rem}article,form.card{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding:14px;margin:10px 0}
-button{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
-button.light{background:#e8f4ee;color:#124c3b}button:disabled{opacity:.5}input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button[aria-pressed=true]{background:#083d32}.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.85rem;font-weight:700}
-.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}ul{padding-left:20px}a{color:#00664c;font-weight:700}[hidden]{display:none!important}</style>
-<main><h1>เมนูเจ้าของร้าน</h1><p id="msg" role="status"></p>
-<form id="login" class="card" hidden><label for="pw">รหัสผ่านเจ้าของร้าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button></form>
-<div id="dash" hidden><div class="tabs"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน</button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ</button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button><button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออกจากระบบ</button></div><div id="list"></div></div></main>
+const OWNER_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เจ้าของร้าน · ร้านปริ้นดี</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#12332a;font:15px/1.5 system-ui,sans-serif}
+button,input{font:inherit}button{font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:38px;padding:6px 14px;cursor:pointer}
+button.light{background:#e8f4ee;color:#124c3b}button:disabled{opacity:.5;cursor:default}a{color:#00664c;font-weight:700}
+:focus-visible{outline:3px solid #a85800;outline-offset:2px}[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:5;background:#083d32;color:#fff}.top-in{max-width:1400px;margin:auto;padding:10px 20px;display:flex;align-items:center;gap:16px}
+.top h1{margin:0;font-size:1.15rem;white-space:nowrap}.top h1 small{font-weight:400;opacity:.75;margin-left:6px}
+.tabs{display:flex;gap:4px;background:#ffffff1a;padding:4px;border-radius:10px}.tabs button{background:transparent;color:#d6ebe2;min-height:34px;padding:4px 14px}
+.tabs button[aria-pressed=true]{background:#fff;color:#083d32}.tabs .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:20px;background:#ffdb85;color:#3d2b00;font-size:.8rem}
+.tabs button[aria-pressed=true] .n{background:#00664c;color:#fff}
+.search{flex:1;max-width:340px;margin-left:auto}.search input{width:100%;border:0;border-radius:8px;padding:8px 12px;min-height:38px}
+.top .light{background:#ffffff1f;color:#fff}
+main{max-width:1400px;margin:auto;padding:16px 20px 40px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid #dde8e2;border-radius:12px;padding:12px 16px}.stat small{color:#5a7268}.stat b{display:block;font-size:1.5rem;line-height:1.2}
+#msg{min-height:1.4em;margin:0 0 8px;color:#7a4d00}
+.wrap{background:#fff;border:1px solid #dde8e2;border-radius:12px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #edf2ef}
+th{position:sticky;top:0;background:#f7faf8;font-size:.82rem;color:#5a7268;font-weight:700;white-space:nowrap}
+tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
+.oid{font-family:ui-monospace,Consolas,monospace;font-size:.82rem;background:#eef5f1;color:#12332a;min-height:28px;padding:2px 8px;font-weight:600}
+.when{white-space:nowrap;color:#5a7268;font-size:.88rem}.cust b{display:block}.items{margin:0;padding:0;list-style:none}.items li{padding:1px 0}.items small{color:#5a7268}
+.files{display:flex;gap:4px;flex-wrap:wrap}.files a{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:6px;background:#eef5f1;text-decoration:none;font-size:.85rem}
+.est{color:#5a7268;font-size:.82rem;display:block}.amt{font-weight:800;font-size:1.05rem}
+.act{display:flex;gap:6px;align-items:center;justify-content:flex-end;white-space:nowrap}.act input{width:96px;padding:6px 8px;border:1px solid #9bb3a8;border-radius:8px;text-align:right}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.8rem;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
+.empty{padding:40px;text-align:center;color:#5a7268}
+.login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid #dde8e2;border-radius:14px;padding:24px}.login input{width:100%;padding:10px;border:1px solid #9bb3a8;border-radius:8px;margin:6px 0 12px}.login button{width:100%;min-height:44px}
+@media(max-width:900px){.top-in{flex-wrap:wrap;gap:8px;padding:10px 12px}.top h1{flex:1}.top h1 small{display:none}.search{order:5;max-width:none;flex-basis:100%}.tabs{order:4;flex-basis:100%}.tabs button{flex:1;padding:4px 6px}
+main{padding:12px}.stats{gap:8px}.stat{padding:10px}.stat b{font-size:1.15rem}.wrap{background:none;border:0;overflow:visible}table{min-width:0}
+thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;background:#fff;border:1px solid #dde8e2;border-radius:12px;margin-bottom:10px;padding:6px 4px}
+td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c-act .act{justify-content:stretch}td.c-act .act>*{flex:1}td.c-act input{width:auto}}
+</style>
+<header class="top" id="top" hidden><div class="top-in"><h1>ร้านปริ้นดี<small>เจ้าของร้าน</small></h1>
+<div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button></div>
+<div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div>
+<button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
+<form id="login" class="login" hidden><h1 style="margin-top:0;font-size:1.3rem">ร้านปริ้นดี · เจ้าของร้าน</h1><label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button><p id="lmsg" role="status"></p></form>
+<main id="dash" hidden>
+<div class="stats"><div class="stat"><small>รอยืนยันยอด</small><b id="s1">0</b></div><div class="stat"><small>ยอดรอชำระ</small><b id="s2">0 บาท</b></div><div class="stat"><small>ชำระแล้ววันนี้</small><b id="s3">0 บาท</b></div></div>
+<p id="msg" role="status" aria-live="polite"></p>
+<div class="wrap"><table><thead><tr><th>เลขออเดอร์</th><th>เวลาสั่ง</th><th>ลูกค้า</th><th>รายการ</th><th>ไฟล์</th><th class="num">ยอด</th><th class="num" id="actHead">ยืนยันยอด</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>ไม่มีรายการ</div></div>
+</main>
 <script>
 const $=id=>document.getElementById(id);let filter='pending',orders=[];
-const T={pending:'รอยืนยัน',confirmed:'รอชำระ',paid:'ชำระแล้ว'};
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+const baht=n=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
+const tz={timeZone:'Asia/Bangkok'};const dayKey=d=>new Date(d).toLocaleDateString('en-CA',tz);
 async function api(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json','X-Owner':'1'},body:JSON.stringify(b||{})});let j={};try{j=await r.json();}catch{}if(r.status===401&&p!=='/api/owner/login'){showLogin();}if(!j.ok)throw Error(j.error||'error');return j;}
-function showLogin(){$('dash').hidden=true;$('login').hidden=false;}
-function draw(){const L=$('list');L.replaceChildren();const show=orders.filter(o=>o.status===filter);if(!show.length){L.append(el('p','ไม่มีรายการ'));return;}
-for(const o of show){const a=el('article');const h=el('h3',o.orderId.slice(0,12)+'… ');h.append(el('span',T[o.status]||o.status,'badge '+o.status));a.append(h,el('p',new Date(o.createdAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})));
-if(o.customerName||o.customerPhone){const c=el('p');c.append(el('strong',o.customerName||'-'));if(o.customerPhone){c.append(' · ');const t=el('a',o.customerPhone);t.href='tel:'+o.customerPhone.replace(/[^0-9]/g,'');c.append(t);}a.append(c);}
-const ul=el('ul');for(const i of o.items){const li=el('li',i.label+' A4 / '+i.option+' / '+i.qty+' = '+i.amount+' บาท'+(i.note?' / '+i.note:''));if(i.fileId&&/^[A-Za-z0-9_-]+$/.test(i.fileId)){const f=el('a',' 📄 เปิดไฟล์');f.href='https://drive.google.com/file/d/'+i.fileId+'/view';f.target='_blank';f.rel='noopener noreferrer';li.append(f);}ul.append(li);}a.append(ul,el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'+(o.confirmedThb!=null?' · ยืนยัน '+o.confirmedThb+' บาท':'')));
-if(o.fileUrl&&!o.items.some(i=>i.fileId)){const f=el('a','เปิดไฟล์งาน (Google Drive)');f.href=o.fileUrl;f.target='_blank';f.rel='noopener noreferrer';a.append(f);}
-if(o.status==='pending'){const inp=el('input');inp.type='number';inp.min='0.01';inp.step='0.01';inp.value=o.estimateThb;inp.setAttribute('aria-label','ยอดที่ยืนยัน (บาท)');const b=el('button','ยืนยันยอด');b.type='button';
-b.onclick=async()=>{const v=inp.valueAsNumber;if(!(v>0)){$('msg').textContent='ใส่ยอดให้ถูกต้อง';return;}if(!confirm('ยืนยันยอด '+v+' บาท?'))return;b.disabled=true;try{await api('/api/owner/confirm',{orderId:o.orderId,confirmedThb:v});$('msg').textContent='ยืนยันยอดแล้ว';await load();}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;b.disabled=false;}};
-a.append(el('p','ยอดที่ยืนยัน (บาท)'),inp,b);}
-if(o.status==='confirmed'){const b=el('button','ตรวจเงินเข้าแล้ว → ชำระแล้ว');b.type='button';b.onclick=async()=>{if(!confirm('ตรวจยอดเงินเข้าบัญชีแล้วใช่ไหม?'))return;b.disabled=true;try{await api('/api/owner/paid',{orderId:o.orderId});$('msg').textContent='บันทึกชำระแล้ว';await load();}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;b.disabled=false;}};a.append(b);}
-L.append(a);}}
-async function load(){$('msg').textContent='กำลังโหลด...';const j=await api('/api/owner/orders');orders=j.orders;$('login').hidden=true;$('dash').hidden=false;$('msg').textContent='';draw();}
-$('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/login',{password:$('pw').value});$('pw').value='';await load();}catch(x){$('msg').textContent=x.message==='wrong_password'?'รหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่สำเร็จ: '+x.message;}};
-document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});
+function showLogin(){$('dash').hidden=$('top').hidden=true;$('login').hidden=false;$('pw').focus();}
+function stats(){const p=orders.filter(o=>o.status==='pending'),c=orders.filter(o=>o.status==='confirmed'),today=dayKey(Date.now());
+ $('n-pending').textContent=p.length;$('n-confirmed').textContent=c.length;$('s1').textContent=p.length+' ออเดอร์';
+ $('s2').textContent=baht(c.reduce((a,o)=>a+(o.confirmedThb||0),0));
+ $('s3').textContent=baht(orders.filter(o=>o.status==='paid'&&dayKey(o.createdAt)===today).reduce((a,o)=>a+(o.confirmedThb||0),0));}
+async function act(btn,path,body,ok){btn.disabled=true;try{await api(path,body);$('msg').textContent=ok;await load(true);}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;btn.disabled=false;}}
+function draw(){const q=$('q').value.trim().toLowerCase();const tb=$('rows');tb.replaceChildren();
+ $('actHead').textContent={pending:'ยืนยันยอด',confirmed:'รับเงิน',paid:'สถานะ'}[filter];
+ const list=orders.filter(o=>o.status===filter&&(!q||[o.orderId,o.customerName,o.customerPhone].some(v=>String(v||'').toLowerCase().includes(q))));
+ $('empty').hidden=list.length>0;
+ for(const o of list){const tr=el('tr');
+  const c1=el('td');const id=el('button',o.orderId.slice(4,12),'oid');id.type='button';id.title='คัดลอก '+o.orderId;id.onclick=async()=>{try{await navigator.clipboard.writeText(o.orderId);$('msg').textContent='คัดลอก '+o.orderId+' แล้ว';}catch{$('msg').textContent=o.orderId;}};c1.append(id);
+  const c2=el('td',new Date(o.createdAt).toLocaleString('th-TH',{...tz,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),'when');
+  const c3=el('td','','cust c-cust');c3.append(el('b',o.customerName||'-'));if(o.customerPhone){const t=el('a',o.customerPhone);t.href='tel:'+o.customerPhone.replace(/[^0-9]/g,'');c3.append(t);}
+  const c4=el('td','','c-items');const ul=el('ul','','items');o.items.forEach((i,k)=>{const li=el('li');li.append((o.items.length>1?(k+1)+'. ':'')+i.label+' ',el('small',i.option+' × '+i.qty+' = '+i.amount+' บาท'+(i.note?' · '+i.note:'')));ul.append(li);});c4.append(ul);
+  const c5=el('td');const fs=el('div','','files');o.items.forEach((i,k)=>{if(i.fileId&&/^[A-Za-z0-9_-]+$/.test(i.fileId)){const a=el('a','📄'+(o.items.length>1?k+1:''));a.href='https://drive.google.com/file/d/'+i.fileId+'/view';a.target='_blank';a.rel='noopener noreferrer';a.title='เปิดไฟล์รายการ '+(k+1);fs.append(a);}});
+  if(!fs.children.length&&o.fileUrl){const a=el('a','📄');a.href=o.fileUrl;a.target='_blank';a.rel='noopener noreferrer';a.title='เปิดไฟล์';fs.append(a);}c5.append(fs.children.length?fs:el('span','-'));
+  const c6=el('td','','num');if(o.confirmedThb!=null){c6.append(el('span',baht(o.confirmedThb),'amt'));if(o.confirmedThb!==o.estimateThb)c6.append(el('span','เดิม '+baht(o.estimateThb),'est'));}else c6.append(el('span',baht(o.estimateThb),'amt'),el('span','ยอดเบื้องต้น','est'));
+  const c7=el('td','','num c-act');const box=el('div','','act');
+  if(o.status==='pending'){const inp=el('input');inp.type='number';inp.min='0.01';inp.step='0.01';inp.value=o.estimateThb;inp.setAttribute('aria-label','ยอดที่ยืนยัน '+o.orderId);const b=el('button','ยืนยัน');b.type='button';
+   b.onclick=()=>{const v=inp.valueAsNumber;if(!(v>0)){$('msg').textContent='ใส่ยอดให้ถูกต้อง';inp.focus();return;}if(!confirm('ยืนยันยอด '+baht(v)+' ของ '+(o.customerName||o.orderId.slice(0,12))+'?'))return;act(b,'/api/owner/confirm',{orderId:o.orderId,confirmedThb:v},'ยืนยันยอดแล้ว');};
+   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click();}};box.append(inp,b);}
+  else if(o.status==='confirmed'){const b=el('button','✓ ชำระแล้ว');b.type='button';b.onclick=()=>{if(!confirm('ตรวจยอดเงินเข้าบัญชีแล้วใช่ไหม?'))return;act(b,'/api/owner/paid',{orderId:o.orderId},'บันทึกชำระแล้ว');};box.append(b);}
+  else box.append(el('span','ชำระแล้ว','badge paid'));
+  c7.append(box);tr.append(c1,c2,c3,c4,c5,c6,c7);tb.append(tr);}}
+async function load(keep){if(!keep)$('msg').textContent='กำลังโหลด...';const j=await api('/api/owner/orders');orders=j.orders;$('login').hidden=true;$('dash').hidden=$('top').hidden=false;if(!keep)$('msg').textContent='';stats();draw();}
+$('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/login',{password:$('pw').value});$('pw').value='';$('lmsg').textContent='';await load();}catch(x){$('lmsg').textContent=x.message==='wrong_password'?'รหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่สำเร็จ: '+x.message;}};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
+$('q').addEventListener('input',draw);
 $('reload').onclick=()=>load().catch(e=>$('msg').textContent=e.message);$('out').onclick=async()=>{try{await api('/api/owner/logout');}catch{}showLogin();};
 load().catch(()=>showLogin());
-</script></html>`;
-
+</script></html>
+`;
 const TEST_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ทดสอบส่งออเดอร์</title><body style="font:16px system-ui;max-width:480px;margin:20px auto;padding:0 16px">
 <h1>ทดสอบส่งออเดอร์</h1><p>ปริ้นสี A4 5 หน้า (40 บาท) + ไฟล์ PDF/JPG/PNG ไม่เกิน 8 MB</p>
