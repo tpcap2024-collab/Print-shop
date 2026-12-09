@@ -82,7 +82,7 @@ header,main,.hero>div{max-width:1320px}
 
 .open-badge{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;text-decoration:none;padding:6px 10px;border-radius:20px;white-space:nowrap}
 .open-badge.on{background:#d1fae5;color:#065f46}.open-badge.off{background:#fde2e2;color:#991b1b}
-@media(max-width:560px){.open-badge .more{display:none}.open-badge{padding:6px 8px}}
+
 .hours{margin-top:28px}.hours h2{font-size:1.28rem}.hours-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
 .cal,.week,.hol-list{background:#fff;border:1px solid #d7e4dc;border-radius:14px}.cal{padding:12px}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.cal-head button{width:40px;min-height:40px;padding:0;justify-content:center;font-size:1.3rem}
@@ -114,9 +114,15 @@ header,main,.hero>div{max-width:1320px}
 .cal-grid button.today[aria-pressed=true]{box-shadow:0 0 0 2px #e0b23a,inset 0 0 0 2px #00664c}
 .d-today{background:#ffdb85;border:0;border-radius:50%}
 .cal-info{text-align:center;min-height:1.5em;color:#12332a}
+
+.hero .open-badge{display:inline-flex;margin:0 0 8px;font-size:.85rem;padding:5px 12px;box-shadow:0 1px 0 #0002}
+.hero .open-badge.on{background:#d1fae5;color:#065f46}.hero .open-badge.off{background:#fde2e2;color:#991b1b}
+.hero .open-badge[hidden]{display:none}
+@media(max-width:560px){.brand small{display:none}.brand strong{white-space:nowrap;font-size:1.05rem}.head-actions .action{padding:6px 10px;font-size:.9rem}header{gap:8px}.brand{flex:1;min-width:0}.brand span{min-width:0}.brand strong{overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:360px){.brand img{width:32px;height:32px}.head-actions{gap:4px}.head-actions .action{padding:6px 7px;font-size:.82rem}}
 </style>
-<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a id="openBadge" class="open-badge" href="#hoursSec" hidden></a><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
-<section class="hero"><div><div><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p></div><a class="action" href="#services">เลือกบริการ</a></div></section>
+<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
+<section class="hero"><div><div><a id="openBadge" class="open-badge" href="#hoursSec" hidden></a><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p></div><a class="action" href="#services">เลือกบริการ</a></div></section>
 <main><div class="layout"><section id="services"><h2>บริการของร้าน</h2><div id="cards"><section class="service-group" aria-labelledby="docTitle"><h3 id="docTitle">งานเอกสาร</h3><div class="cards" id="docCards"></div></section><section class="service-group" aria-labelledby="calcTitle"><h3 id="calcTitle">คำนวณราคา <small class="grp-note">ทำที่ร้าน</small></h3><div class="cards" id="calcCards"></div></section><section class="service-group" aria-labelledby="customTitle"><h3 id="customTitle">งานสั่งทำ</h3><div class="cards" id="customCards"></div></section></div></section>
 <aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้า</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ</p><ul id="items" class="cart-list"></ul><p id="total" class="cart-total" aria-live="polite" hidden></p><p id="closedNote" class="closed-note" hidden></p><form id="orderForm" class="cart-form" hidden><input id="custName" autocomplete="name" maxlength="60" required placeholder="ชื่อผู้สั่ง" aria-label="ชื่อผู้สั่ง"><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" required placeholder="เบอร์โทร" aria-label="เบอร์โทรติดต่อกลับ"><button id="sendOrder" type="submit">ส่งออเดอร์</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="cart-done" hidden><p>✓ ส่งแล้ว รอร้านยืนยันยอด</p><p class="done-id" id="doneId"></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตาม / ชำระเงิน</a><button type="button" id="copy" class="light">คัดลอก</button><a id="line" class="action light" hidden target="_blank" rel="noopener noreferrer">LINE ร้าน</a></div></div></aside></div>
 <section id="hoursSec" class="hours" aria-labelledby="hoursTitle" hidden><h2 id="hoursTitle">วันและเวลาเปิดร้าน</h2><div class="hours-grid">
