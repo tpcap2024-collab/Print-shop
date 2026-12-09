@@ -259,19 +259,21 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .dcal-head button{background:transparent;color:#00664c;min-height:32px;width:32px;padding:0;justify-content:center;font-size:1.3rem}.dcal-head button:disabled{opacity:.25}
 .dcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .dcal-grid .dw{font-size:.78rem;color:#5a7268;padding:4px 0;letter-spacing:.5px}
-.dcal-grid button{background:transparent;color:#12332a;font-weight:700;min-height:36px;padding:0;justify-content:center;border-radius:50%;aspect-ratio:1;font-size:.95rem;position:relative}
-.dcal-grid button:hover{background:#e8f4ee}.dcal-grid button.out{color:#b5c2bc;font-weight:500}.dcal-grid button.past{color:#b5c2bc}
-.dcal-grid button.off{color:#8a9b94;font-weight:500}.dcal-grid button.tdy{box-shadow:inset 0 0 0 2px #00664c}
-.dcal-grid button.hol{background:#d64545;color:#fff}.dcal-grid button.hol:hover{background:#e25b5b}
+.dcal-grid button{display:flex;min-width:0;width:100%;background:transparent;font-weight:800;min-height:46px;padding:2px 0;flex-direction:column;justify-content:center;align-items:center;gap:0;border-radius:12px;font-size:1rem;line-height:1.1}
+.dcal-grid button small{font-size:.66rem;font-weight:700;line-height:1}
+.dcal-grid button.open{color:#00875a}.dcal-grid button.shut{color:#d64545}
+.dcal-grid button:hover{background:#f1f5f3}.dcal-grid button.out,.dcal-grid button.past{opacity:.35}
+.dcal-grid button.hol{background:#fde2e2}
+.dcal-grid button.tdy{background:#ffdb85;border-radius:50%;aspect-ratio:1;width:46px;margin:auto;box-shadow:0 0 0 2px #e0b23a}
 .dcal-legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:.75rem;color:#5a7268;margin:8px 0 0}
-.dcal-legend .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-6px}.lg.hol{background:#d64545}.lg.off{background:#b5c2bc}.lg.tdy{box-shadow:inset 0 0 0 2px #00664c}
+.dcal-legend .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-6px}.lg.hol{background:#d64545}.lg.hol{background:#fde2e2;border:1px solid #d64545}.lg.tdy{background:#ffdb85}
 .hp-note{width:100%;padding:8px 10px;border:1px solid #9bb3a8;border-radius:8px}
 .hp-add{display:flex;gap:6px;flex-wrap:wrap}.hp-add input{padding:7px 8px;border:1px solid #9bb3a8;border-radius:8px}.hp-add input[type=date]{flex:0 0 160px}.hp-add #hpNote{flex:1;min-width:120px}
 .hp-hol{list-style:none;margin:12px 0 0;padding:0}.hp-hol li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #edf2ef}.hp-hol li span{flex:1}
 .hp-hol li.past{opacity:.5}.hp-hol li button{min-height:32px;padding:2px 10px;background:#fde2e2;color:#991b1b}.hp-muted{color:#5a7268;margin:10px 0 0}
 .hp-save{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:#f4f6f3;padding:12px 0;margin-top:12px}.hp-save span{flex:1;color:#7a4d00}
 .hp-save button{min-height:44px;padding:8px 22px}
-@media(max-width:900px){.hp-grid{grid-template-columns:1fr}.hp-week thead{display:table-header-group}.hp-week tr{display:table-row;border:0;padding:0;margin:0;background:none}.hp-week td{display:table-cell;padding:6px 4px}.hp-add input[type=date]{flex:1 1 140px}}
+@media(max-width:900px){.hp-grid{grid-template-columns:1fr}.hp-grid>*{min-width:0}.hp-week{table-layout:fixed}.hp-week th:nth-child(2),.hp-week td:nth-child(2){width:40px}.hp-week th:first-child,.hp-week td:first-child{width:74px;font-size:.88rem}.hp-week input[type=time]{min-width:0;padding:6px 2px;font-size:.85rem}.hp-week thead{display:table-header-group}.hp-week tr{display:table-row;border:0;padding:0;margin:0;background:none}.hp-week td{display:table-cell;padding:6px 4px}.hp-add input[type=date]{flex:1 1 140px}}
 @media(max-width:900px){.top-in{flex-wrap:wrap;gap:8px;padding:10px 12px}.top h1{flex:1}.top h1 small{display:none}.search{order:5;max-width:none;flex-basis:100%}.tabs{order:4;flex-basis:100%}.tabs button{flex:1;padding:4px 6px}
 main{padding:12px}.stats{gap:8px}.stat{padding:10px}.stat b{font-size:1.15rem}.wrap{background:none;border:0;overflow:visible}table{min-width:0}
 thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;background:#fff;border:1px solid #dde8e2;border-radius:12px;margin-bottom:10px;padding:6px 4px}
@@ -290,7 +292,7 @@ td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c
 <div class="hp-grid">
 <div class="hp-card"><h2>เวลาประจำสัปดาห์</h2><table class="hp-week"><thead><tr><th>วัน</th><th>เปิด</th><th>เวลาเปิด</th><th>เวลาปิด</th></tr></thead><tbody id="hpWeek"></tbody></table>
 <label class="hp-sw"><input type="checkbox" id="hpOff"> รับออเดอร์ตอนร้านปิด <small>(ลูกค้าส่งไว้ได้ ร้านตรวจเมื่อเปิด)</small></label></div>
-<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="dcal"><div class="dcal-head"><button type="button" id="dcPrev" aria-label="เดือนก่อน">‹</button><strong id="dcMonth" aria-live="polite"></strong><button type="button" id="dcNext" aria-label="เดือนถัดไป">›</button></div><div class="dcal-grid" id="dcGrid"></div><p class="dcal-legend"><span class="lg hol"></span>วันหยุดพิเศษ <span class="lg off"></span>ปิดประจำสัปดาห์ <span class="lg tdy"></span>วันนี้</p></div><input id="hpNote" class="hp-note" maxlength="40" placeholder="หมายเหตุ (ไม่บังคับ) เช่น สงกรานต์ แล้วกดวันที่" aria-label="หมายเหตุวันหยุด"><p class="hp-muted" style="margin-top:4px">กดวันที่เพื่อตั้งเป็นวันหยุด กดซ้ำเพื่อยกเลิก</p>
+<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="dcal"><div class="dcal-head"><button type="button" id="dcPrev" aria-label="เดือนก่อน">‹</button><strong id="dcMonth" aria-live="polite"></strong><button type="button" id="dcNext" aria-label="เดือนถัดไป">›</button></div><div class="dcal-grid" id="dcGrid"></div><p class="dcal-legend"><span style="color:#00875a;font-weight:700">เปิด</span> · <span style="color:#d64545;font-weight:700">หยุด</span> · <span class="lg hol"></span>หยุดพิเศษ · <span class="lg tdy"></span>วันนี้</p></div><input id="hpNote" class="hp-note" maxlength="40" placeholder="หมายเหตุ (ไม่บังคับ) เช่น สงกรานต์ แล้วกดวันที่" aria-label="หมายเหตุวันหยุด"><p class="hp-muted" style="margin-top:4px">กดวันที่เพื่อตั้งเป็นวันหยุด กดซ้ำเพื่อยกเลิก</p>
 <ul id="hpHol" class="hp-hol"></ul><p id="hpHolEmpty" class="hp-muted">ยังไม่มีวันหยุดพิเศษ</p></div>
 </div>
 <div class="hp-save"><span id="hpMsg" role="status" aria-live="polite"></span><button type="button" class="light" id="hpReset">ยกเลิกการแก้ไข</button><button type="button" id="hpSave">บันทึก</button></div>
@@ -365,9 +367,9 @@ function dcDraw(){if(!hp)return;const G=$('dcGrid');G.replaceChildren();DCW.forE
  const today=dayKey(Date.now()),first=new Date(Date.UTC(dcY,dcM,1)).getUTCDay(),start=Date.UTC(dcY,dcM,1-first);
  const cells=Math.ceil((first+new Date(Date.UTC(dcY,dcM+1,0)).getUTCDate())/7)*7;
  for(let i=0;i<cells;i++){const dt=new Date(start+i*864e5),key=dt.toISOString().slice(0,10),d=dt.getUTCDate(),out=dt.getUTCMonth()!==dcM;
-  const h=hp.holidays.find(x=>x.date===key),w=hp.week[dt.getUTCDay()];const b=el('button',String(d));b.type='button';
-  const cls=[];if(out)cls.push('out');if(key<today)cls.push('past');if(!w.open)cls.push('off');if(key===today)cls.push('tdy');if(h)cls.push('hol');b.className=cls.join(' ');
-  b.title=key+(h?' · วันหยุด'+(h.note?': '+h.note:''):!w.open?' · ปิดประจำสัปดาห์':'');b.setAttribute('aria-pressed',String(!!h));b.setAttribute('aria-label',b.title);
+  const h=hp.holidays.find(x=>x.date===key),w=hp.week[dt.getUTCDay()],isOpen=w.open&&!h;const b=el('button',String(d));b.type='button';b.append(el('small',isOpen?'เปิด':'หยุด'));
+  const cls=[isOpen?'open':'shut'];if(out)cls.push('out');if(key<today)cls.push('past');if(key===today)cls.push('tdy');if(h)cls.push('hol');b.className=cls.join(' ');
+  b.title=key+(h?' · หยุดพิเศษ'+(h.note?': '+h.note:''):!w.open?' · หยุดประจำสัปดาห์':' · เปิด '+w.from+'–'+w.to);b.setAttribute('aria-pressed',String(!!h));b.setAttribute('aria-label',b.title);
   if(key<today){b.disabled=true;}else b.onclick=()=>{if(h){hp.holidays=hp.holidays.filter(x=>x!==h);}else{if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}hp.holidays.push({date:key,note:$('hpNote').value.trim().slice(0,40)});}
    if(out){dcY=dt.getUTCFullYear();dcM=dt.getUTCMonth();}hpDraw();hpMark();};
   G.append(b);}
