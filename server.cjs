@@ -9,7 +9,7 @@ const nodePath = require('node:path');
 const MAX_BODY = 28 * 1024 * 1024; // up to 20 MB of files (base64) + items
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const KNOWN = ['invalid_payload', 'invalid_a4_item', 'print_file_required', 'invalid_file',
-  'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id', 'invalid_customer'];
+  'busy_retry_same_request_id', 'orders_storage_not_configured', 'save_failed_retry_same_request_id', 'invalid_customer', 'shop_closed'];
 
 async function callAppsScript(env, send, payload) {
   const signal = AbortSignal.timeout(60000);
@@ -45,6 +45,22 @@ function createApp(env = process.env, send = fetch) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   }
 
+  let hoursCache = { at: 0, hours: null };
+  async function getHours(force) {
+    if (!force && Date.now() - hoursCache.at < 60000) return hoursCache.hours;
+    const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'get_hours' });
+    if (!r || r.ok !== true) throw new Error('hours_unavailable');
+    hoursCache = { at: Date.now(), hours: r.hours || null };
+    return hoursCache.hours;
+  }
+  function openNow(h, date = new Date()) {
+    if (!h) return true;
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));
+    const key = p.year + '-' + p.month + '-' + p.day, hm = p.hour + ':' + p.minute;
+    if ((h.holidays || []).some(x => x.date === key)) return false;
+    const w = h.week[['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday)];
+    return !!(w && w.open && hm >= w.from && hm < w.to);
+  }
   function limited(ip) {
     const now = Date.now(), h = hits.get(ip) || { n: 0, end: now + 3600000 };
     if (h.end < now) { h.n = 0; h.end = now + 3600000; }
@@ -67,6 +83,10 @@ function createApp(env = process.env, send = fetch) {
       res.writeHead(204); return res.end();
     }
     if (req.method === 'GET' && path === '/health') return json(200, { ok: true });
+    if (req.method === 'GET' && path === '/api/hours') {
+      try { const h = await getHours(); return h ? json(200, { ok: true, ...h }) : json(200, { ok: false, error: 'hours_not_set' }); }
+      catch (e) { console.error('Hours call failed:', e.message); return json(502, { ok: false, error: 'storage_unavailable_retry' }); }
+    }
     if (req.method === 'GET' && path === '/test-order' && env.ENABLE_TEST_PAGE === '1') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(TEST_PAGE);
     }
@@ -103,7 +123,7 @@ function createApp(env = process.env, send = fetch) {
     if (path.startsWith('/api/owner/')) {
       const ip0 = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       if (req.method !== 'POST' || req.headers['x-owner'] !== '1' || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) return json(403, { ok: false, error: 'forbidden' });
-      let b; try { b = await readJson(req, 4000); } catch { return json(400, { ok: false, error: 'invalid_request' }); }
+      let b; try { b = await readJson(req, 20000); } catch { return json(400, { ok: false, error: 'invalid_request' }); }
       if (path === '/api/owner/login') {
         const f = loginFails.get(ip0) || { n: 0, end: Date.now() + 900000 };
         if (f.end < Date.now()) { f.n = 0; f.end = Date.now() + 900000; }
@@ -116,6 +136,17 @@ function createApp(env = process.env, send = fetch) {
       }
       if (!isOwner(req)) return json(401, { ok: false, error: 'login_required' });
       if (path === '/api/owner/logout') { sessions.delete(sid(req)); res.setHeader('Set-Cookie', 'owner=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'); return json(200, { ok: true }); }
+      if (path === '/api/owner/hours') {
+        try { const h = await getHours(true); return json(200, { ok: true, hours: h }); }
+        catch (e) { console.error('Hours call failed:', e.message); return json(502, { ok: false, error: 'storage_unavailable_retry' }); }
+      }
+      if (path === '/api/owner/hours/save') {
+        try {
+          const r = await callAppsScript({ APPS_SCRIPT_EXEC_URL: url }, send, { token, action: 'save_hours', hours: b && b.hours });
+          if (r && r.ok) hoursCache = { at: Date.now(), hours: r.hours };
+          return json(r && r.ok ? 200 : 400, r || { ok: false, error: 'unexpected' });
+        } catch (e) { console.error('Hours save failed:', e.message); return json(502, { ok: false, error: 'storage_unavailable_retry' }); }
+      }
       const map = { '/api/owner/orders': 'list_orders', '/api/owner/confirm': 'confirm_order', '/api/owner/paid': 'mark_paid' };
       if (!map[path]) return json(404, { ok: false, error: 'not_found' });
       const payload = { token, action: map[path] };
@@ -141,6 +172,8 @@ function createApp(env = process.env, send = fetch) {
       ...(x?.file && typeof x.file.data === 'string' ? { file: { data: x.file.data } } : {}),
       ...(x?.laminate !== undefined ? { laminate: x.laminate } : {}),
       ...(typeof x?.note === 'string' && x.note.trim() ? { note: x.note.trim().slice(0, 250) } : {}) }));
+    try { const h = await getHours(); if (h && !h.allowOffHours && !openNow(h)) return json(400, { ok: false, error: 'shop_closed' }); }
+    catch (e) { console.error('Hours check skipped:', e.message); }
     const custName = typeof b.customer?.name === 'string' ? b.customer.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '';
     const custPhone = typeof b.customer?.phone === 'string' ? b.customer.phone.replace(/[\s-]/g, '') : '';
     if (!custName || !/^0\d{8,9}$/.test(custPhone)) return json(400, { ok: false, error: 'invalid_customer' });
@@ -214,6 +247,19 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.8rem;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
 .empty{padding:40px;text-align:center;color:#5a7268}
 .login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid #dde8e2;border-radius:14px;padding:24px}.login input{width:100%;padding:10px;border:1px solid #9bb3a8;border-radius:8px;margin:6px 0 12px}.login button{width:100%;min-height:44px}
+.top .cal-btn{background:#ffdb85;color:#3d2b00}.top .cal-btn[aria-pressed=true]{background:#fff;color:#083d32}
+.hp-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.hp-card{background:#fff;border:1px solid #dde8e2;border-radius:12px;padding:16px}.hp-card h2{margin:0 0 12px;font-size:1.1rem}
+.hp-week{width:100%;border-collapse:collapse;min-width:0}.hp-week th,.hp-week td{padding:8px 6px;border-bottom:1px solid #edf2ef;position:static}
+.hp-week input[type=time]{padding:6px 8px;border:1px solid #9bb3a8;border-radius:8px;width:100%;max-width:130px}.hp-week input[type=time]:disabled{opacity:.35}
+.hp-week input[type=checkbox],.hp-sw input{width:20px;height:20px;accent-color:#00664c}
+.hp-sw{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700;flex-wrap:wrap}.hp-sw small{font-weight:400;color:#5a7268}
+.hp-add{display:flex;gap:6px;flex-wrap:wrap}.hp-add input{padding:7px 8px;border:1px solid #9bb3a8;border-radius:8px}.hp-add input[type=date]{flex:0 0 160px}.hp-add #hpNote{flex:1;min-width:120px}
+.hp-hol{list-style:none;margin:12px 0 0;padding:0}.hp-hol li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #edf2ef}.hp-hol li span{flex:1}
+.hp-hol li.past{opacity:.5}.hp-hol li button{min-height:32px;padding:2px 10px;background:#fde2e2;color:#991b1b}.hp-muted{color:#5a7268;margin:10px 0 0}
+.hp-save{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:#f4f6f3;padding:12px 0;margin-top:12px}.hp-save span{flex:1;color:#7a4d00}
+.hp-save button{min-height:44px;padding:8px 22px}
+@media(max-width:900px){.hp-grid{grid-template-columns:1fr}.hp-week thead{display:table-header-group}.hp-week tr{display:table-row;border:0;padding:0;margin:0;background:none}.hp-week td{display:table-cell;padding:6px 4px}.hp-add input[type=date]{flex:1 1 140px}}
 @media(max-width:900px){.top-in{flex-wrap:wrap;gap:8px;padding:10px 12px}.top h1{flex:1}.top h1 small{display:none}.search{order:5;max-width:none;flex-basis:100%}.tabs{order:4;flex-basis:100%}.tabs button{flex:1;padding:4px 6px}
 main{padding:12px}.stats{gap:8px}.stat{padding:10px}.stat b{font-size:1.15rem}.wrap{background:none;border:0;overflow:visible}table{min-width:0}
 thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;background:#fff;border:1px solid #dde8e2;border-radius:12px;margin-bottom:10px;padding:6px 4px}
@@ -222,12 +268,21 @@ td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c
 <header class="top" id="top" hidden><div class="top-in"><h1>ร้านปริ้นดี<small>เจ้าของร้าน</small></h1>
 <div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button></div>
 <div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div>
-<button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
+<button type="button" class="cal-btn" id="calBtn" aria-pressed="false">📅 ปฏิทินร้าน</button><button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
 <form id="login" class="login" hidden><h1 style="margin-top:0;font-size:1.3rem">ร้านปริ้นดี · เจ้าของร้าน</h1><label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button><p id="lmsg" role="status"></p></form>
 <main id="dash" hidden>
 <div class="stats"><div class="stat"><small>รอยืนยันยอด</small><b id="s1">0</b></div><div class="stat"><small>ยอดรอชำระ</small><b id="s2">0 บาท</b></div><div class="stat"><small>ชำระแล้ววันนี้</small><b id="s3">0 บาท</b></div></div>
 <p id="msg" role="status" aria-live="polite"></p>
 <div class="wrap"><table><thead><tr><th>เลขออเดอร์</th><th>เวลาสั่ง</th><th>ลูกค้า</th><th>รายการ</th><th>ไฟล์</th><th class="num">ยอด</th><th class="num" id="actHead">ยืนยันยอด</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>ไม่มีรายการ</div></div>
+<section id="hoursPanel" class="hp" hidden>
+<div class="hp-grid">
+<div class="hp-card"><h2>เวลาประจำสัปดาห์</h2><table class="hp-week"><thead><tr><th>วัน</th><th>เปิด</th><th>เวลาเปิด</th><th>เวลาปิด</th></tr></thead><tbody id="hpWeek"></tbody></table>
+<label class="hp-sw"><input type="checkbox" id="hpOff"> รับออเดอร์ตอนร้านปิด <small>(ลูกค้าส่งไว้ได้ ร้านตรวจเมื่อเปิด)</small></label></div>
+<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="hp-add"><input type="date" id="hpDate" aria-label="วันที่หยุด"><input id="hpNote" maxlength="40" placeholder="หมายเหตุ เช่น สงกรานต์" aria-label="หมายเหตุ"><button type="button" id="hpAdd">เพิ่ม</button></div>
+<ul id="hpHol" class="hp-hol"></ul><p id="hpHolEmpty" class="hp-muted">ยังไม่มีวันหยุดพิเศษ</p></div>
+</div>
+<div class="hp-save"><span id="hpMsg" role="status" aria-live="polite"></span><button type="button" class="light" id="hpReset">ยกเลิกการแก้ไข</button><button type="button" id="hpSave">บันทึก</button></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let filter='pending',orders=[];
@@ -265,6 +320,39 @@ $('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/login
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
 $('q').addEventListener('input',draw);
 $('reload').onclick=()=>load().catch(e=>$('msg').textContent=e.message);$('out').onclick=async()=>{try{await api('/api/owner/logout');}catch{}showLogin();};
+/* ---------- Shop calendar ---------- */
+const HP_DAYS=[[1,'จันทร์'],[2,'อังคาร'],[3,'พุธ'],[4,'พฤหัสบดี'],[5,'ศุกร์'],[6,'เสาร์'],[0,'อาทิตย์']];
+let hp=null,hpSaved='';
+const hpDefault=()=>({week:[0,1,2,3,4,5,6].map(i=>i===0?{open:false,from:'09:00',to:'17:00'}:{open:true,from:i===6?'09:00':'08:30',to:i===6?'16:00':'18:00'}),holidays:[],allowOffHours:true});
+const hpDirty=()=>hp&&JSON.stringify(hp)!==hpSaved;
+function hpDraw(){const tb=$('hpWeek');tb.replaceChildren();
+ HP_DAYS.forEach(([i,name])=>{const w=hp.week[i],tr=el('tr');const cb=el('input');cb.type='checkbox';cb.checked=w.open;cb.setAttribute('aria-label','เปิดวัน'+name);
+  const f=el('input'),t=el('input');f.type=t.type='time';f.value=w.from;t.value=w.to;f.disabled=t.disabled=!w.open;f.setAttribute('aria-label','เวลาเปิดวัน'+name);t.setAttribute('aria-label','เวลาปิดวัน'+name);
+  cb.onchange=()=>{w.open=cb.checked;f.disabled=t.disabled=!w.open;hpMark();};f.onchange=()=>{w.from=f.value;hpMark();};t.onchange=()=>{w.to=t.value;hpMark();};
+  const c=[el('td',name),el('td'),el('td'),el('td')];c[1].append(cb);c[2].append(f);c[3].append(t);tr.append(...c);tb.append(tr);});
+ $('hpOff').checked=hp.allowOffHours;
+ const today=dayKey(Date.now()),L=$('hpHol');L.replaceChildren();hp.holidays.sort((a,b)=>a.date<b.date?-1:1);
+ hp.holidays.forEach((h,k)=>{const li=el('li');if(h.date<today)li.className='past';const d=new Date(h.date+'T00:00:00');
+  li.append(el('span',d.toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+(h.note?' · '+h.note:'')));
+  const x=el('button','ลบ');x.type='button';x.onclick=()=>{hp.holidays.splice(k,1);hpDraw();hpMark();};li.append(x);L.append(li);});
+ $('hpHolEmpty').hidden=hp.holidays.length>0;}
+function hpMark(){$('hpMsg').textContent=hpDirty()?'มีการแก้ไขที่ยังไม่บันทึก':'';}
+function hpCheck(){for(const [i,name] of HP_DAYS){const w=hp.week[i];if(w.open&&!(w.from&&w.to&&w.from<w.to))return 'เวลาวัน'+name+' ไม่ถูกต้อง (เวลาปิดต้องหลังเวลาเปิด)';}return '';}
+async function hpLoad(){$('hpMsg').textContent='กำลังโหลด...';try{const j=await api('/api/owner/hours');hp=j.hours||hpDefault();if(!j.hours)$('hpMsg').textContent='ยังไม่เคยตั้งค่า ใช้ค่าเริ่มต้น ตรวจแล้วกดบันทึก';else $('hpMsg').textContent='';}
+ catch(e){if(e.message==='login_required')return;hp=hpDefault();$('hpMsg').textContent='โหลดไม่สำเร็จ: '+e.message;}
+ hpSaved=JSON.stringify(hp);if(!$('hpMsg').textContent.startsWith('ยังไม่'))hpSaved=JSON.stringify(hp);hpDraw();}
+function showHours(on){$('calBtn').setAttribute('aria-pressed',String(on));$('hoursPanel').hidden=!on;
+ document.querySelectorAll('#dash>.stats,#dash>.wrap,.tabs,.search').forEach(x=>x.hidden=on);if(on&&!hp)hpLoad();}
+$('calBtn').onclick=()=>{const on=$('calBtn').getAttribute('aria-pressed')!=='true';if(!on&&hpDirty()&&!confirm('ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?'))return;if(!on&&hpDirty()){hp=JSON.parse(hpSaved);}showHours(on);};
+$('hpOff').onchange=()=>{hp.allowOffHours=$('hpOff').checked;hpMark();};
+$('hpAdd').onclick=()=>{const d=$('hpDate').value,n=$('hpNote').value.trim().slice(0,40);if(!d){$('hpMsg').textContent='เลือกวันที่ก่อน';$('hpDate').focus();return;}
+ if(hp.holidays.some(h=>h.date===d)){$('hpMsg').textContent='มีวันนี้อยู่แล้ว';return;}if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}
+ hp.holidays.push({date:d,note:n});$('hpDate').value='';$('hpNote').value='';hpDraw();hpMark();};
+$('hpReset').onclick=()=>{if(!hpSaved)return;hp=JSON.parse(hpSaved);hpDraw();hpMark();};
+$('hpSave').onclick=async()=>{const err=hpCheck();if(err){$('hpMsg').textContent=err;return;}const b=$('hpSave');b.disabled=true;$('hpMsg').textContent='กำลังบันทึก...';
+ try{const today=dayKey(Date.now());const j=await api('/api/owner/hours/save',{hours:{...hp,holidays:hp.holidays.filter(h=>h.date>=today)}});hp=j.hours;hpSaved=JSON.stringify(hp);hpDraw();$('hpMsg').textContent='✓ บันทึกแล้ว หน้าร้านจะอัปเดตภายใน 1 นาที';}
+ catch(e){$('hpMsg').textContent='บันทึกไม่สำเร็จ: '+e.message;}finally{b.disabled=false;}};
+window.addEventListener('beforeunload',e=>{if(hpDirty()){e.preventDefault();e.returnValue='';}});
 load().catch(()=>showLogin());
 </script></html>
 `;
