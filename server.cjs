@@ -197,13 +197,13 @@ section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding
 button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
 input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
 .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid,.delivered{background:#d1fae5}.processing{background:#fff2cc}.ready{background:#d1fae5}
-.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}[hidden]{display:none!important}</style>
+.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}.pickup{margin-top:18px;padding:14px;border-radius:12px;background:#e8f4ee}.pickup p{margin:0 0 10px}.pickup .btn{width:100%;text-align:center}[hidden]{display:none!important}</style>
 <main><h1>ติดตามออเดอร์</h1>
 <form id="f"><label for="id">เลขออเดอร์</label><input id="id" placeholder="ORD-..." autocomplete="off" required><button>ดูสถานะ</button></form>
 <p id="msg" role="status"></p><section id="box" hidden></section></main>
 <script>
 const $=id=>document.getElementById(id);const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
-const T={pending:['รอยืนยันออเดอร์','ยังไม่ต้องชำระเงิน ร้านจะยืนยันยอดให้ก่อน กลับมาดูหน้านี้อีกครั้งภายหลัง'],confirmed:['รอชำระเงิน','สแกน QR แล้วโอนตามยอดด้านล่าง ร้านจะตรวจยอดเงินเข้าแล้วเริ่มงาน'],paid:['รอดำเนินการ','ร้านได้รับเงินแล้ว รอดำเนินการ']};
+const T={pending:['รอยืนยันออเดอร์','ร้านได้รับออเดอร์แล้ว กำลังตรวจไฟล์และรายละเอียด กรุณารอยืนยันยอดก่อนชำระเงิน'],confirmed:['รอชำระเงิน','ร้านตรวจสอบไฟล์และยืนยันราคาแล้ว กรุณาชำระเงินตามยอดด้านล่าง'],paid:['รอดำเนินการ','ร้านได้รับชำระเงินแล้ว ออเดอร์ของคุณอยู่ในคิวรอดำเนินการ'],processing:['กำลังดำเนินการ','ร้านกำลังพิมพ์หรือจัดเตรียมเอกสารของคุณ'],ready:['ออเดอร์พร้อมส่งมอบ','งานของคุณเสร็จเรียบร้อยแล้ว สามารถเดินทางมารับเอกสารที่ร้านได้'],delivered:['ส่งมอบเรียบร้อย','ส่งมอบเอกสารเรียบร้อยแล้ว ขอบคุณที่ใช้บริการร้านปริ้นดี']};
 async function show(id){$('msg').textContent='กำลังโหลด...';$('box').hidden=true;
 try{const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:id})});const o=await r.json();
 if(!o.ok){$('msg').textContent=o.error==='order_not_found'?'ไม่พบเลขออเดอร์นี้ ตรวจว่าคัดลอกมาครบ':'ระบบไม่ว่าง ลองใหม่อีกครั้ง';return;}
@@ -213,6 +213,7 @@ const ul=el('ul');for(const i of o.items)ul.append(el('li',i.label+' A4 / '+i.op
 if(o.status==='confirmed'&&o.confirmedThb!=null){b.append(el('p','ยอดที่ต้องชำระ'),el('p',o.confirmedThb.toLocaleString('th-TH',{minimumFractionDigits:2})+' บาท','amount'));}
 else if(o.status==='pending')b.append(el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'));
 if(o.status==='confirmed'){if(o.qr){const img=el('img');img.src='/pay-qr';img.alt='QR รับเงินของร้าน';img.className='qr';const a=el('a','บันทึกรูป QR','btn');a.href='/pay-qr';a.download='pay-qr';b.append(img,a,el('p','กรอกยอดเองในแอปธนาคารให้ตรงกับยอดด้านบน และตรวจชื่อผู้รับก่อนโอน'));}else b.append(el('p','ร้านยังไม่ได้ตั้งค่า QR กรุณาติดต่อร้านทาง LINE'));}
+if(o.status==='ready'){const loc=el('div');loc.className='pickup';loc.append(el('p','📍 ทางเข้าอยู่ที่ร้านก๋วยเตี๋ยว'));const a=el('a','📍 นำทางมารับเอกสาร','btn');a.href='https://www.google.com/maps/dir/?api=1&destination=14.081568966432748,101.5827226143844';a.target='_blank';a.rel='noopener noreferrer';loc.append(a);b.append(loc);}
 b.hidden=false;$('msg').textContent='';}catch{$('msg').textContent='เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';}}
 $('f').addEventListener('submit',e=>{e.preventDefault();show($('id').value.trim());});
 const h=decodeURIComponent(location.hash.slice(1));if(h){$('id').value=h;show(h);}
@@ -334,10 +335,10 @@ function draw(){const q=$('q').value.trim().toLowerCase();const tb=$('rows');tb.
   const c1=el('td');const id=el('button',o.orderId.slice(4,12),'oid');id.type='button';id.title='คัดลอก '+o.orderId;id.onclick=async()=>{try{await navigator.clipboard.writeText(o.orderId);$('msg').textContent='คัดลอก '+o.orderId+' แล้ว';}catch{$('msg').textContent=o.orderId;}};c1.append(id);
   const c2=el('td',new Date(o.createdAt).toLocaleString('th-TH',{...tz,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),'when');
   const c3=el('td','','cust c-cust');c3.append(el('b',o.customerName||'-'));if(o.customerPhone){const t=el('a',o.customerPhone);t.href='tel:'+o.customerPhone.replace(/[^0-9]/g,'');c3.append(t);}
-  const c4=el('td','','c-items');const ul=el('ul','','items');o.items.forEach((i,k)=>{const li=el('li');li.append((o.items.length>1?(k+1)+'. ':'')+i.label+' ',el('small',i.option+' × '+i.qty+(['pending','confirmed'].includes(o.status)?' = '+i.amount+' บาท':'')+(i.note?' · '+i.note:'')));ul.append(li);});c4.append(ul);
+  const c4=el('td','','c-items');const ul=el('ul','','items');o.items.forEach((i,k)=>{const li=el('li');li.append((o.items.length>1?(k+1)+'. ':'')+i.label+' ',el('small',i.option+' × '+i.qty+' = '+i.amount+' บาท'+(i.note?' · '+i.note:'')));ul.append(li);});c4.append(ul);
   const c5=el('td');const fs=el('div','','files');o.items.forEach((i,k)=>{if(i.fileId&&/^[A-Za-z0-9_-]+$/.test(i.fileId)){const a=el('a','📄'+(o.items.length>1?k+1:''));a.href='https://drive.google.com/file/d/'+i.fileId+'/view';a.target='_blank';a.rel='noopener noreferrer';a.title='เปิดไฟล์รายการ '+(k+1);fs.append(a);}});
   if(!fs.children.length&&o.fileUrl){const a=el('a','📄');a.href=o.fileUrl;a.target='_blank';a.rel='noopener noreferrer';a.title='เปิดไฟล์';fs.append(a);}c5.append(fs.children.length?fs:el('span','-'));
-  const c6=el('td','','num');if(['paid','processing','ready','delivered'].includes(o.status)){c6.append(el('span','—'));}else if(o.confirmedThb!=null){c6.append(el('span',baht(o.confirmedThb),'amt'));if(o.confirmedThb!==o.estimateThb)c6.append(el('span','เดิม '+baht(o.estimateThb),'est'));}else c6.append(el('span',baht(o.estimateThb),'amt'),el('span','ยอดเบื้องต้น','est'));
+  const c6=el('td','','num');if(o.confirmedThb!=null){c6.append(el('span',baht(o.confirmedThb),'amt'));if(o.confirmedThb!==o.estimateThb)c6.append(el('span','เดิม '+baht(o.estimateThb),'est'));}else c6.append(el('span',baht(o.estimateThb),'amt'),el('span','ยอดเบื้องต้น','est'));
   const c7=el('td','','num c-act');const box=el('div','','act');
   if(o.status==='pending'){const inp=el('input');inp.type='number';inp.min='0.01';inp.step='0.01';inp.value=o.estimateThb;inp.setAttribute('aria-label','ยอดที่ยืนยัน '+o.orderId);const b=el('button','ยืนยัน');b.type='button';
    b.onclick=()=>{const v=inp.valueAsNumber;if(!(v>0)){$('msg').textContent='ใส่ยอดให้ถูกต้อง';inp.focus();return;}if(!confirm('ยืนยันยอด '+baht(v)+' ของ '+(o.customerName||o.orderId.slice(0,12))+'?'))return;act(b,'/api/owner/confirm',{orderId:o.orderId,confirmedThb:v},'ยืนยันยอดแล้ว');};
