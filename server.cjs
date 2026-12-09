@@ -147,7 +147,7 @@ function createApp(env = process.env, send = fetch) {
           return json(r && r.ok ? 200 : 400, r || { ok: false, error: 'unexpected' });
         } catch (e) { console.error('Hours save failed:', e.message); return json(502, { ok: false, error: 'storage_unavailable_retry' }); }
       }
-      const map = { '/api/owner/orders': 'list_orders', '/api/owner/confirm': 'confirm_order', '/api/owner/paid': 'mark_paid' };
+      const map = { '/api/owner/orders': 'list_orders', '/api/owner/confirm': 'confirm_order', '/api/owner/paid': 'mark_paid', '/api/owner/start': 'start_work', '/api/owner/ready': 'finish_work', '/api/owner/handover': 'handover_order' };
       if (!map[path]) return json(404, { ok: false, error: 'not_found' });
       const payload = { token, action: map[path] };
       if (map[path] !== 'list_orders') payload.orderId = String(b && b.orderId || '');
@@ -196,7 +196,7 @@ const TRACK_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta n
 section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding:16px;margin:12px 0}h1{font-size:1.4rem}
 button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
 input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
-.badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
+.badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid,.delivered{background:#d1fae5}.processing{background:#fff2cc}.ready{background:#d1fae5}
 .amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}[hidden]{display:none!important}</style>
 <main><h1>ติดตามออเดอร์</h1>
 <form id="f"><label for="id">เลขออเดอร์</label><input id="id" placeholder="ORD-..." autocomplete="off" required><button>ดูสถานะ</button></form>
@@ -226,7 +226,7 @@ button.light{background:#e8f4ee;color:#124c3b}button:disabled{opacity:.5;cursor:
 :focus-visible{outline:3px solid #a85800;outline-offset:2px}[hidden]{display:none!important}
 .top{position:sticky;top:0;z-index:5;background:#083d32;color:#fff}.top-in{max-width:1400px;margin:auto;padding:10px 20px;display:flex;align-items:center;gap:16px}
 .top h1{margin:0;font-size:1.15rem;white-space:nowrap}.top h1 small{font-weight:400;opacity:.75;margin-left:6px}
-.tabs{display:flex;gap:4px;background:#ffffff1a;padding:4px;border-radius:10px}.tabs button{background:transparent;color:#d6ebe2;min-height:34px;padding:4px 14px}
+.tabs{display:flex;gap:4px;background:#ffffff1a;padding:4px;border-radius:10px}.tabs{flex-wrap:wrap}.tabs button{background:transparent;color:#d6ebe2;min-height:34px;padding:4px 14px}
 .tabs button[aria-pressed=true]{background:#fff;color:#083d32}.tabs .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:20px;background:#ffdb85;color:#3d2b00;font-size:.8rem}
 .tabs button[aria-pressed=true] .n{background:#00664c;color:#fff}
 .search{flex:1;max-width:340px;margin-left:auto}.search input{width:100%;border:0;border-radius:8px;padding:8px 12px;min-height:38px}
@@ -244,7 +244,7 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .files{display:flex;gap:4px;flex-wrap:wrap}.files a{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:6px;background:#eef5f1;text-decoration:none;font-size:.85rem}
 .est{color:#5a7268;font-size:.82rem;display:block}.amt{font-weight:800;font-size:1.05rem}
 .act{display:flex;gap:6px;align-items:center;justify-content:flex-end;white-space:nowrap}.act input{width:96px;padding:6px 8px;border:1px solid #9bb3a8;border-radius:8px;text-align:right}
-.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.8rem;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.8rem;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid,.delivered{background:#d1fae5}.processing{background:#fff2cc}.ready{background:#d1fae5}
 .empty{padding:40px;text-align:center;color:#5a7268}
 .login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid #dde8e2;border-radius:14px;padding:24px}.login input{width:100%;padding:10px;border:1px solid #9bb3a8;border-radius:8px;margin:6px 0 12px}.login button{width:100%;min-height:44px}
 
@@ -286,7 +286,7 @@ thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;backgrou
 td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c-act .act{justify-content:stretch}td.c-act .act>*{flex:1}td.c-act input{width:auto}}
 </style>
 <header class="top" id="top" hidden><div class="top-in"><h1>ร้านปริ้นดี<small>เจ้าของร้าน</small></h1>
-<nav class="owner-nav" aria-label="เมนูเจ้าของร้าน"><button type="button" id="ordersBtn" aria-current="page">📦 จัดการออเดอร์ <span id="navPending">0</span></button><button type="button" id="calBtn" aria-current="false">📅 จัดการปฏิทิน</button></nav><div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button></div>
+<nav class="owner-nav" aria-label="เมนูเจ้าของร้าน"><button type="button" id="ordersBtn" aria-current="page">📦 จัดการออเดอร์ <span id="navPending">0</span></button><button type="button" id="calBtn" aria-current="false">📅 จัดการปฏิทิน</button></nav><div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button><button type="button" data-f="processing" aria-pressed="false">กำลังทำ</button><button type="button" data-f="ready" aria-pressed="false">พร้อมรับ</button><button type="button" data-f="delivered" aria-pressed="false">ส่งมอบแล้ว</button></div>
 <div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div>
 <button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
 <form id="login" class="login" hidden><h1 style="margin-top:0;font-size:1.3rem">ร้านปริ้นดี · เจ้าของร้าน</h1><label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button><p id="lmsg" role="status"></p></form>
@@ -316,7 +316,7 @@ function stats(){const p=orders.filter(o=>o.status==='pending'),c=orders.filter(
  $('s3').textContent=baht(orders.filter(o=>o.status==='paid'&&dayKey(o.createdAt)===today).reduce((a,o)=>a+(o.confirmedThb||0),0));}
 async function act(btn,path,body,ok){btn.disabled=true;try{await api(path,body);$('msg').textContent=ok;await load(true);}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;btn.disabled=false;}}
 function draw(){const q=$('q').value.trim().toLowerCase();const tb=$('rows');tb.replaceChildren();
- $('actHead').textContent={pending:'ยืนยันยอด',confirmed:'รับเงิน',paid:'สถานะ'}[filter];
+ $('actHead').textContent={pending:'ยืนยันยอด',confirmed:'รับเงิน',paid:'เริ่มงาน',processing:'งานเสร็จ',ready:'ส่งมอบ',delivered:'สถานะ'}[filter];
  const list=orders.filter(o=>o.status===filter&&(!q||[o.orderId,o.customerName,o.customerPhone].some(v=>String(v||'').toLowerCase().includes(q))));
  $('empty').hidden=list.length>0;
  for(const o of list){const tr=el('tr');
@@ -332,7 +332,10 @@ function draw(){const q=$('q').value.trim().toLowerCase();const tb=$('rows');tb.
    b.onclick=()=>{const v=inp.valueAsNumber;if(!(v>0)){$('msg').textContent='ใส่ยอดให้ถูกต้อง';inp.focus();return;}if(!confirm('ยืนยันยอด '+baht(v)+' ของ '+(o.customerName||o.orderId.slice(0,12))+'?'))return;act(b,'/api/owner/confirm',{orderId:o.orderId,confirmedThb:v},'ยืนยันยอดแล้ว');};
    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.click();}};box.append(inp,b);}
   else if(o.status==='confirmed'){const b=el('button','✓ ชำระแล้ว');b.type='button';b.onclick=()=>{if(!confirm('ตรวจยอดเงินเข้าบัญชีแล้วใช่ไหม?'))return;act(b,'/api/owner/paid',{orderId:o.orderId},'บันทึกชำระแล้ว');};box.append(b);}
-  else box.append(el('span','ชำระแล้ว','badge paid'));
+  else if(['paid','processing','ready'].includes(o.status)){
+    const cfg={paid:['เริ่มดำเนินการ','/api/owner/start','เริ่มดำเนินการ'],processing:['ยืนยันว่างานเสร็จ','/api/owner/ready','งานเสร็จแล้ว'],ready:['ยืนยันส่งมอบ','/api/owner/handover','ส่งมอบแล้ว']}[o.status];
+    const b=el('button',cfg[0]);b.type='button';b.onclick=()=>{if(!confirm(cfg[0]+' สำหรับ '+o.orderId+'?'))return;act(b,cfg[1],{orderId:o.orderId},cfg[2]);};box.append(b);
+  }else box.append(el('span','ส่งมอบแล้ว','badge delivered'));
   c7.append(box);tr.append(c1,c2,c3,c4,c5,c6,c7);tb.append(tr);}}
 async function load(keep){if(!keep)$('msg').textContent='กำลังโหลด...';const j=await api('/api/owner/orders');orders=j.orders;$('login').hidden=true;$('dash').hidden=$('top').hidden=false;if(!keep)showHours(false);if(!keep)$('msg').textContent='';stats();draw();}
 $('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/login',{password:$('pw').value});$('pw').value='';$('lmsg').textContent='';await load();}catch(x){$('lmsg').textContent=x.message==='wrong_password'?'รหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่สำเร็จ: '+x.message;}};
