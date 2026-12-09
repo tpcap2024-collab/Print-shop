@@ -254,6 +254,18 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .hp-week input[type=time]{padding:6px 8px;border:1px solid #9bb3a8;border-radius:8px;width:100%;max-width:130px}.hp-week input[type=time]:disabled{opacity:.35}
 .hp-week input[type=checkbox],.hp-sw input{width:20px;height:20px;accent-color:#00664c}
 .hp-sw{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700;flex-wrap:wrap}.hp-sw small{font-weight:400;color:#5a7268}
+.dcal{background:#1f1f1f;color:#fff;border-radius:12px;padding:12px 10px 10px;max-width:340px;margin:0 auto 10px}
+.dcal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.dcal-head strong{font-size:1.05rem}
+.dcal-head button{background:transparent;color:#ccc;min-height:32px;width:32px;padding:0;justify-content:center;font-size:1.3rem}.dcal-head button:disabled{opacity:.25}
+.dcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dcal-grid .dw{font-size:.78rem;color:#bdbdbd;padding:4px 0;letter-spacing:.5px}
+.dcal-grid button{background:transparent;color:#fff;font-weight:700;min-height:36px;padding:0;justify-content:center;border-radius:50%;aspect-ratio:1;font-size:.95rem;position:relative}
+.dcal-grid button:hover{background:#333}.dcal-grid button.out{color:#6b6b6b;font-weight:500}.dcal-grid button.past{color:#6b6b6b}
+.dcal-grid button.off{color:#9a9a9a;font-weight:500}.dcal-grid button.tdy{box-shadow:inset 0 0 0 2px #ffdb85}
+.dcal-grid button.hol{background:#d64545;color:#fff}.dcal-grid button.hol:hover{background:#e25b5b}
+.dcal-legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:.75rem;color:#bdbdbd;margin:8px 0 0}
+.dcal-legend .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-6px}.lg.hol{background:#d64545}.lg.off{background:#6b6b6b}.lg.tdy{box-shadow:inset 0 0 0 2px #ffdb85}
+.hp-note{width:100%;padding:8px 10px;border:1px solid #9bb3a8;border-radius:8px}
 .hp-add{display:flex;gap:6px;flex-wrap:wrap}.hp-add input{padding:7px 8px;border:1px solid #9bb3a8;border-radius:8px}.hp-add input[type=date]{flex:0 0 160px}.hp-add #hpNote{flex:1;min-width:120px}
 .hp-hol{list-style:none;margin:12px 0 0;padding:0}.hp-hol li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #edf2ef}.hp-hol li span{flex:1}
 .hp-hol li.past{opacity:.5}.hp-hol li button{min-height:32px;padding:2px 10px;background:#fde2e2;color:#991b1b}.hp-muted{color:#5a7268;margin:10px 0 0}
@@ -278,7 +290,7 @@ td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c
 <div class="hp-grid">
 <div class="hp-card"><h2>เวลาประจำสัปดาห์</h2><table class="hp-week"><thead><tr><th>วัน</th><th>เปิด</th><th>เวลาเปิด</th><th>เวลาปิด</th></tr></thead><tbody id="hpWeek"></tbody></table>
 <label class="hp-sw"><input type="checkbox" id="hpOff"> รับออเดอร์ตอนร้านปิด <small>(ลูกค้าส่งไว้ได้ ร้านตรวจเมื่อเปิด)</small></label></div>
-<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="hp-add"><input type="date" id="hpDate" aria-label="วันที่หยุด"><input id="hpNote" maxlength="40" placeholder="หมายเหตุ เช่น สงกรานต์" aria-label="หมายเหตุ"><button type="button" id="hpAdd">เพิ่ม</button></div>
+<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="dcal"><div class="dcal-head"><button type="button" id="dcPrev" aria-label="เดือนก่อน">‹</button><strong id="dcMonth" aria-live="polite"></strong><button type="button" id="dcNext" aria-label="เดือนถัดไป">›</button></div><div class="dcal-grid" id="dcGrid"></div><p class="dcal-legend"><span class="lg hol"></span>วันหยุดพิเศษ <span class="lg off"></span>ปิดประจำสัปดาห์ <span class="lg tdy"></span>วันนี้</p></div><input id="hpNote" class="hp-note" maxlength="40" placeholder="หมายเหตุ (ไม่บังคับ) เช่น สงกรานต์ แล้วกดวันที่" aria-label="หมายเหตุวันหยุด"><p class="hp-muted" style="margin-top:4px">กดวันที่เพื่อตั้งเป็นวันหยุด กดซ้ำเพื่อยกเลิก</p>
 <ul id="hpHol" class="hp-hol"></ul><p id="hpHolEmpty" class="hp-muted">ยังไม่มีวันหยุดพิเศษ</p></div>
 </div>
 <div class="hp-save"><span id="hpMsg" role="status" aria-live="polite"></span><button type="button" class="light" id="hpReset">ยกเลิกการแก้ไข</button><button type="button" id="hpSave">บันทึก</button></div>
@@ -328,14 +340,14 @@ const hpDirty=()=>hp&&JSON.stringify(hp)!==hpSaved;
 function hpDraw(){const tb=$('hpWeek');tb.replaceChildren();
  HP_DAYS.forEach(([i,name])=>{const w=hp.week[i],tr=el('tr');const cb=el('input');cb.type='checkbox';cb.checked=w.open;cb.setAttribute('aria-label','เปิดวัน'+name);
   const f=el('input'),t=el('input');f.type=t.type='time';f.value=w.from;t.value=w.to;f.disabled=t.disabled=!w.open;f.setAttribute('aria-label','เวลาเปิดวัน'+name);t.setAttribute('aria-label','เวลาปิดวัน'+name);
-  cb.onchange=()=>{w.open=cb.checked;f.disabled=t.disabled=!w.open;hpMark();};f.onchange=()=>{w.from=f.value;hpMark();};t.onchange=()=>{w.to=t.value;hpMark();};
+  cb.onchange=()=>{w.open=cb.checked;f.disabled=t.disabled=!w.open;hpMark();dcDraw();};f.onchange=()=>{w.from=f.value;hpMark();};t.onchange=()=>{w.to=t.value;hpMark();};
   const c=[el('td',name),el('td'),el('td'),el('td')];c[1].append(cb);c[2].append(f);c[3].append(t);tr.append(...c);tb.append(tr);});
  $('hpOff').checked=hp.allowOffHours;
  const today=dayKey(Date.now()),L=$('hpHol');L.replaceChildren();hp.holidays.sort((a,b)=>a.date<b.date?-1:1);
  hp.holidays.forEach((h,k)=>{const li=el('li');if(h.date<today)li.className='past';const d=new Date(h.date+'T00:00:00');
   li.append(el('span',d.toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+(h.note?' · '+h.note:'')));
   const x=el('button','ลบ');x.type='button';x.onclick=()=>{hp.holidays.splice(k,1);hpDraw();hpMark();};li.append(x);L.append(li);});
- $('hpHolEmpty').hidden=hp.holidays.length>0;}
+ $('hpHolEmpty').hidden=hp.holidays.length>0;dcDraw();}
 function hpMark(){$('hpMsg').textContent=hpDirty()?'มีการแก้ไขที่ยังไม่บันทึก':'';}
 function hpCheck(){for(const [i,name] of HP_DAYS){const w=hp.week[i];if(w.open&&!(w.from&&w.to&&w.from<w.to))return 'เวลาวัน'+name+' ไม่ถูกต้อง (เวลาปิดต้องหลังเวลาเปิด)';}return '';}
 async function hpLoad(){$('hpMsg').textContent='กำลังโหลด...';try{const j=await api('/api/owner/hours');hp=j.hours||hpDefault();if(!j.hours)$('hpMsg').textContent='ยังไม่เคยตั้งค่า ใช้ค่าเริ่มต้น ตรวจแล้วกดบันทึก';else $('hpMsg').textContent='';}
@@ -345,9 +357,23 @@ function showHours(on){$('calBtn').setAttribute('aria-pressed',String(on));$('ho
  document.querySelectorAll('#dash>.stats,#dash>.wrap,.tabs,.search').forEach(x=>x.hidden=on);if(on&&!hp)hpLoad();}
 $('calBtn').onclick=()=>{const on=$('calBtn').getAttribute('aria-pressed')!=='true';if(!on&&hpDirty()&&!confirm('ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?'))return;if(!on&&hpDirty()){hp=JSON.parse(hpSaved);}showHours(on);};
 $('hpOff').onchange=()=>{hp.allowOffHours=$('hpOff').checked;hpMark();};
-$('hpAdd').onclick=()=>{const d=$('hpDate').value,n=$('hpNote').value.trim().slice(0,40);if(!d){$('hpMsg').textContent='เลือกวันที่ก่อน';$('hpDate').focus();return;}
- if(hp.holidays.some(h=>h.date===d)){$('hpMsg').textContent='มีวันนี้อยู่แล้ว';return;}if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}
- hp.holidays.push({date:d,note:n});$('hpDate').value='';$('hpNote').value='';hpDraw();hpMark();};
+
+/* dark month calendar for holidays */
+const DCW=['SU','MO','TU','WE','TH','FR','SA'];let dcY,dcM;
+function dcDraw(){if(!hp)return;const G=$('dcGrid');G.replaceChildren();DCW.forEach(x=>G.append(el('div',x,'dw')));
+ $('dcMonth').textContent=new Date(Date.UTC(dcY,dcM,1)).toLocaleDateString('th-TH',{month:'long',year:'numeric',timeZone:'UTC'});
+ const today=dayKey(Date.now()),first=new Date(Date.UTC(dcY,dcM,1)).getUTCDay(),start=Date.UTC(dcY,dcM,1-first);
+ const cells=Math.ceil((first+new Date(Date.UTC(dcY,dcM+1,0)).getUTCDate())/7)*7;
+ for(let i=0;i<cells;i++){const dt=new Date(start+i*864e5),key=dt.toISOString().slice(0,10),d=dt.getUTCDate(),out=dt.getUTCMonth()!==dcM;
+  const h=hp.holidays.find(x=>x.date===key),w=hp.week[dt.getUTCDay()];const b=el('button',String(d));b.type='button';
+  const cls=[];if(out)cls.push('out');if(key<today)cls.push('past');if(!w.open)cls.push('off');if(key===today)cls.push('tdy');if(h)cls.push('hol');b.className=cls.join(' ');
+  b.title=key+(h?' · วันหยุด'+(h.note?': '+h.note:''):!w.open?' · ปิดประจำสัปดาห์':'');b.setAttribute('aria-pressed',String(!!h));b.setAttribute('aria-label',b.title);
+  if(key<today){b.disabled=true;}else b.onclick=()=>{if(h){hp.holidays=hp.holidays.filter(x=>x!==h);}else{if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}hp.holidays.push({date:key,note:$('hpNote').value.trim().slice(0,40)});}
+   if(out){dcY=dt.getUTCFullYear();dcM=dt.getUTCMonth();}hpDraw();hpMark();};
+  G.append(b);}
+ const n=new Date(),cur=n.getFullYear()*12+n.getMonth(),v=dcY*12+dcM;$('dcPrev').disabled=v<=cur;$('dcNext').disabled=v>=cur+23;}
+{const n=new Date();dcY=n.getFullYear();dcM=n.getMonth();}
+$('dcPrev').onclick=()=>{dcM--;if(dcM<0){dcM=11;dcY--;}dcDraw();};$('dcNext').onclick=()=>{dcM++;if(dcM>11){dcM=0;dcY++;}dcDraw();};
 $('hpReset').onclick=()=>{if(!hpSaved)return;hp=JSON.parse(hpSaved);hpDraw();hpMark();};
 $('hpSave').onclick=async()=>{const err=hpCheck();if(err){$('hpMsg').textContent=err;return;}const b=$('hpSave');b.disabled=true;$('hpMsg').textContent='กำลังบันทึก...';
  try{const today=dayKey(Date.now());const j=await api('/api/owner/hours/save',{hours:{...hp,holidays:hp.holidays.filter(h=>h.date>=today)}});hp=j.hours;hpSaved=JSON.stringify(hp);hpDraw();$('hpMsg').textContent='✓ บันทึกแล้ว หน้าร้านจะอัปเดตภายใน 1 นาที';}
