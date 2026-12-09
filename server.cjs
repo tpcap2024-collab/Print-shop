@@ -37,7 +37,7 @@ function createApp(env = process.env, send = fetch) {
   const sessions = new Map(), loginFails = new Map();
   const sid = req => (/(?:^|;\s*)owner=([a-f0-9]{64})/.exec(req.headers.cookie || '') || [])[1];
   const isOwner = req => { const t = sid(req), e = t && sessions.get(t); if (!e || e < Date.now()) { if (t) sessions.delete(t); return false; } return true; };
-  const passOk = p => typeof p === 'string' && ownerPass.length >= 6 &&
+  const passOk = p => typeof p === 'string' && ownerPass.length >= 12 &&
     timingSafeEqual(createHash('sha256').update(p).digest(), createHash('sha256').update(ownerPass).digest());
   async function readJson(req, max) {
     let size = 0; const chunks = [];
@@ -298,8 +298,7 @@ td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c
 <div class="hp-grid">
 <div class="hp-card"><h2>เวลาประจำสัปดาห์</h2><table class="hp-week"><thead><tr><th>วัน</th><th>เปิด</th><th>เวลาเปิด</th><th>เวลาปิด</th></tr></thead><tbody id="hpWeek"></tbody></table>
 <label class="hp-sw"><input type="checkbox" id="hpOff"> รับออเดอร์ตอนร้านปิด <small>(ลูกค้าส่งไว้ได้ ร้านตรวจเมื่อเปิด)</small></label></div>
-<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="dcal"><div class="dcal-head"><button type="button" id="dcPrev" aria-label="เดือนก่อน">‹</button><strong id="dcMonth" aria-live="polite"></strong><button type="button" id="dcNext" aria-label="เดือนถัดไป">›</button></div><div class="dcal-grid" id="dcGrid"></div><p class="dcal-legend"><span style="color:#00875a;font-weight:700">เปิด</span> · <span style="color:#d64545;font-weight:700">หยุด</span> · <span class="lg hol"></span>หยุดพิเศษ · <span class="lg tdy"></span>วันนี้</p></div><input id="hpNote" class="hp-note" maxlength="40" placeholder="หมายเหตุ (ไม่บังคับ) เช่น สงกรานต์ แล้วกดวันที่" aria-label="หมายเหตุวันหยุด"><p class="hp-muted" style="margin-top:4px">กดวันที่เพื่อตั้งเป็นวันหยุด กดซ้ำเพื่อยกเลิก</p>
-<ul id="hpHol" class="hp-hol"></ul><p id="hpHolEmpty" class="hp-muted">ยังไม่มีวันหยุดพิเศษ</p></div>
+<div class="hp-card"><h2>วันหยุดพิเศษ</h2><div class="dcal"><div class="dcal-head"><button type="button" id="dcPrev" aria-label="เดือนก่อน">‹</button><strong id="dcMonth" aria-live="polite"></strong><button type="button" id="dcNext" aria-label="เดือนถัดไป">›</button></div><div class="dcal-grid" id="dcGrid"></div><p class="dcal-legend"><span style="color:#00875a;font-weight:700">เปิด</span> · <span style="color:#d64545;font-weight:700">หยุด</span> · <span class="lg hol"></span>หยุดพิเศษ · <span class="lg tdy"></span>วันนี้</p></div></div>
 </div>
 <div class="hp-save"><span id="hpMsg" role="status" aria-live="polite"></span><button type="button" class="light" id="hpReset">ยกเลิกการแก้ไข</button><button type="button" id="hpSave">บันทึก</button></div>
 </section>
@@ -351,11 +350,7 @@ function hpDraw(){const tb=$('hpWeek');tb.replaceChildren();
   cb.onchange=()=>{w.open=cb.checked;f.disabled=t.disabled=!w.open;hpMark();dcDraw();};f.onchange=()=>{w.from=f.value;hpMark();};t.onchange=()=>{w.to=t.value;hpMark();};
   const c=[el('td',name),el('td'),el('td'),el('td')];c[1].append(cb);c[2].append(f);c[3].append(t);tr.append(...c);tb.append(tr);});
  $('hpOff').checked=hp.allowOffHours;
- const today=dayKey(Date.now()),L=$('hpHol');L.replaceChildren();hp.holidays.sort((a,b)=>a.date<b.date?-1:1);
- hp.holidays.forEach((h,k)=>{const li=el('li');if(h.date<today)li.className='past';const d=new Date(h.date+'T00:00:00');
-  li.append(el('span',d.toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+(h.note?' · '+h.note:'')));
-  const x=el('button','ลบ');x.type='button';x.onclick=()=>{hp.holidays.splice(k,1);hpDraw();hpMark();};li.append(x);L.append(li);});
- $('hpHolEmpty').hidden=hp.holidays.length>0;dcDraw();}
+ dcDraw();}
 function hpMark(){$('hpMsg').textContent=hpDirty()?'มีการแก้ไขที่ยังไม่บันทึก':'';}
 function hpCheck(){for(const [i,name] of HP_DAYS){const w=hp.week[i];if(w.open&&!(w.from&&w.to&&w.from<w.to))return 'เวลาวัน'+name+' ไม่ถูกต้อง (เวลาปิดต้องหลังเวลาเปิด)';}return '';}
 async function hpLoad(){$('hpMsg').textContent='กำลังโหลด...';try{const j=await api('/api/owner/hours');hp=j.hours||hpDefault();if(!j.hours)$('hpMsg').textContent='ยังไม่เคยตั้งค่า ใช้ค่าเริ่มต้น ตรวจแล้วกดบันทึก';else $('hpMsg').textContent='';}
@@ -387,7 +382,7 @@ function dcDraw(){if(!hp)return;const G=$('dcGrid');G.replaceChildren();DCW.forE
   const h=hp.holidays.find(x=>x.date===key),w=hp.week[dt.getUTCDay()],isOpen=w.open&&!h;const b=el('button',String(d));b.type='button';b.append(el('small',isOpen?'เปิด':'หยุด'));
   const cls=[isOpen?'open':'shut'];if(out)cls.push('out');if(key<today)cls.push('past');if(key===today)cls.push('tdy');if(h)cls.push('hol');b.className=cls.join(' ');
   b.title=key+(h?' · หยุดพิเศษ'+(h.note?': '+h.note:''):!w.open?' · หยุดประจำสัปดาห์':' · เปิด '+w.from+'–'+w.to);b.setAttribute('aria-pressed',String(!!h));b.setAttribute('aria-label',b.title);
-  if(key<today){b.disabled=true;}else b.onclick=()=>{if(h){hp.holidays=hp.holidays.filter(x=>x!==h);}else{if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}hp.holidays.push({date:key,note:$('hpNote').value.trim().slice(0,40)});}
+  if(key<today){b.disabled=true;}else b.onclick=()=>{if(h){hp.holidays=hp.holidays.filter(x=>x!==h);}else{if(hp.holidays.length>=100){$('hpMsg').textContent='เพิ่มได้สูงสุด 100 วัน';return;}hp.holidays.push({date:key,note:''});}
    if(out){dcY=dt.getUTCFullYear();dcM=dt.getUTCMonth();}hpDraw();hpMark();};
   G.append(b);}
  const n=new Date(),cur=n.getFullYear()*12+n.getMonth(),v=dcY*12+dcM;$('dcPrev').disabled=v<=cur;$('dcNext').disabled=v>=cur+23;}
