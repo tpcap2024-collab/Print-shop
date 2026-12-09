@@ -247,7 +247,13 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.8rem;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid{background:#d1fae5}
 .empty{padding:40px;text-align:center;color:#5a7268}
 .login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid #dde8e2;border-radius:14px;padding:24px}.login input{width:100%;padding:10px;border:1px solid #9bb3a8;border-radius:8px;margin:6px 0 12px}.login button{width:100%;min-height:44px}
-.top .cal-btn{background:#ffdb85;color:#3d2b00}.top .cal-btn[aria-pressed=true]{background:#fff;color:#083d32}
+
+.owner-nav{display:flex;gap:6px;background:#ffffff16;padding:4px;border-radius:10px;flex-shrink:0}
+.owner-nav button{background:transparent;color:#dceee6;min-height:38px;padding:6px 12px;white-space:nowrap}
+.owner-nav button[aria-current=page]{background:#fff;color:#083d32}
+.owner-nav #navPending{display:inline-block;background:#ffdb85;color:#3d2b00;border-radius:20px;padding:0 7px;margin-left:4px;font-size:.8rem}
+@media(max-width:900px){.owner-nav{order:2;flex-basis:100%;width:100%}.owner-nav button{flex:1;min-width:0;font-size:.92rem}.top .tabs{order:4}.top .search{order:5}}
+
 .hp-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
 .hp-card{background:#fff;border:1px solid #dde8e2;border-radius:12px;padding:16px}.hp-card h2{margin:0 0 12px;font-size:1.1rem}
 .hp-week{width:100%;border-collapse:collapse;min-width:0}.hp-week th,.hp-week td{padding:8px 6px;border-bottom:1px solid #edf2ef;position:static}
@@ -280,9 +286,9 @@ thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;backgrou
 td{border:0;padding:4px 10px}td.c-items,td.c-act,td.c-cust{grid-column:1/-1}td.c-act .act{justify-content:stretch}td.c-act .act>*{flex:1}td.c-act input{width:auto}}
 </style>
 <header class="top" id="top" hidden><div class="top-in"><h1>ร้านปริ้นดี<small>เจ้าของร้าน</small></h1>
-<div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button></div>
+<nav class="owner-nav" aria-label="เมนูเจ้าของร้าน"><button type="button" id="ordersBtn" aria-current="page">📦 จัดการออเดอร์ <span id="navPending">0</span></button><button type="button" id="calBtn" aria-current="false">📅 จัดการปฏิทิน</button></nav><div class="tabs" role="group" aria-label="สถานะ"><button type="button" data-f="pending" aria-pressed="true">รอยืนยัน<span class="n" id="n-pending">0</span></button><button type="button" data-f="confirmed" aria-pressed="false">รอชำระ<span class="n" id="n-confirmed">0</span></button><button type="button" data-f="paid" aria-pressed="false">ชำระแล้ว</button></div>
 <div class="search"><input id="q" type="search" placeholder="ค้นหา เลขออเดอร์ / ชื่อ / เบอร์" aria-label="ค้นหา"></div>
-<button type="button" class="cal-btn" id="calBtn" aria-pressed="false">📅 ปฏิทินร้าน</button><button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
+<button type="button" class="light" id="reload">โหลดใหม่</button><button type="button" class="light" id="out">ออก</button></div></header>
 <form id="login" class="login" hidden><h1 style="margin-top:0;font-size:1.3rem">ร้านปริ้นดี · เจ้าของร้าน</h1><label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password" required><button>เข้าสู่ระบบ</button><p id="lmsg" role="status"></p></form>
 <main id="dash" hidden>
 <div class="stats"><div class="stat"><small>รอยืนยันยอด</small><b id="s1">0</b></div><div class="stat"><small>ยอดรอชำระ</small><b id="s2">0 บาท</b></div><div class="stat"><small>ชำระแล้ววันนี้</small><b id="s3">0 บาท</b></div></div>
@@ -306,7 +312,7 @@ const tz={timeZone:'Asia/Bangkok'};const dayKey=d=>new Date(d).toLocaleDateStrin
 async function api(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json','X-Owner':'1'},body:JSON.stringify(b||{})});let j={};try{j=await r.json();}catch{}if(r.status===401&&p!=='/api/owner/login'){showLogin();}if(!j.ok)throw Error(j.error||'error');return j;}
 function showLogin(){$('dash').hidden=$('top').hidden=true;$('login').hidden=false;$('pw').focus();}
 function stats(){const p=orders.filter(o=>o.status==='pending'),c=orders.filter(o=>o.status==='confirmed'),today=dayKey(Date.now());
- $('n-pending').textContent=p.length;$('n-confirmed').textContent=c.length;$('s1').textContent=p.length+' ออเดอร์';
+ $('navPending').textContent=p.length;$('n-pending').textContent=p.length;$('n-confirmed').textContent=c.length;$('s1').textContent=p.length+' ออเดอร์';
  $('s2').textContent=baht(c.reduce((a,o)=>a+(o.confirmedThb||0),0));
  $('s3').textContent=baht(orders.filter(o=>o.status==='paid'&&dayKey(o.createdAt)===today).reduce((a,o)=>a+(o.confirmedThb||0),0));}
 async function act(btn,path,body,ok){btn.disabled=true;try{await api(path,body);$('msg').textContent=ok;await load(true);}catch(e){$('msg').textContent='ไม่สำเร็จ: '+e.message;btn.disabled=false;}}
@@ -329,7 +335,7 @@ function draw(){const q=$('q').value.trim().toLowerCase();const tb=$('rows');tb.
   else if(o.status==='confirmed'){const b=el('button','✓ ชำระแล้ว');b.type='button';b.onclick=()=>{if(!confirm('ตรวจยอดเงินเข้าบัญชีแล้วใช่ไหม?'))return;act(b,'/api/owner/paid',{orderId:o.orderId},'บันทึกชำระแล้ว');};box.append(b);}
   else box.append(el('span','ชำระแล้ว','badge paid'));
   c7.append(box);tr.append(c1,c2,c3,c4,c5,c6,c7);tb.append(tr);}}
-async function load(keep){if(!keep)$('msg').textContent='กำลังโหลด...';const j=await api('/api/owner/orders');orders=j.orders;$('login').hidden=true;$('dash').hidden=$('top').hidden=false;if(!keep)$('msg').textContent='';stats();draw();}
+async function load(keep){if(!keep)$('msg').textContent='กำลังโหลด...';const j=await api('/api/owner/orders');orders=j.orders;$('login').hidden=true;$('dash').hidden=$('top').hidden=false;if(!keep)showHours(false);if(!keep)$('msg').textContent='';stats();draw();}
 $('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/login',{password:$('pw').value});$('pw').value='';$('lmsg').textContent='';await load();}catch(x){$('lmsg').textContent=x.message==='wrong_password'?'รหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่สำเร็จ: '+x.message;}};
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
 $('q').addEventListener('input',draw);
@@ -355,9 +361,20 @@ function hpCheck(){for(const [i,name] of HP_DAYS){const w=hp.week[i];if(w.open&&
 async function hpLoad(){$('hpMsg').textContent='กำลังโหลด...';try{const j=await api('/api/owner/hours');hp=j.hours||hpDefault();if(!j.hours)$('hpMsg').textContent='ยังไม่เคยตั้งค่า ใช้ค่าเริ่มต้น ตรวจแล้วกดบันทึก';else $('hpMsg').textContent='';}
  catch(e){if(e.message==='login_required')return;hp=hpDefault();$('hpMsg').textContent='โหลดไม่สำเร็จ: '+e.message;}
  hpSaved=JSON.stringify(hp);if(!$('hpMsg').textContent.startsWith('ยังไม่'))hpSaved=JSON.stringify(hp);hpDraw();}
-function showHours(on){$('calBtn').setAttribute('aria-pressed',String(on));$('hoursPanel').hidden=!on;
- document.querySelectorAll('#dash>.stats,#dash>.wrap,.tabs,.search').forEach(x=>x.hidden=on);if(on&&!hp)hpLoad();}
-$('calBtn').onclick=()=>{const on=$('calBtn').getAttribute('aria-pressed')!=='true';if(!on&&hpDirty()&&!confirm('ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?'))return;if(!on&&hpDirty()){hp=JSON.parse(hpSaved);}showHours(on);};
+function showHours(on){
+  $('ordersBtn').setAttribute('aria-current',on?'false':'page');
+  $('calBtn').setAttribute('aria-current',on?'page':'false');
+  $('hoursPanel').hidden=!on;
+  document.querySelectorAll('#dash>.stats,#dash>.wrap,.tabs,.search').forEach(x=>x.hidden=on);
+  if(on&&!hp)hpLoad();
+}
+function navigateOwner(on){
+  if(!on&&hpDirty()&&!confirm('ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?'))return;
+  if(!on&&hpDirty()){hp=JSON.parse(hpSaved);hpDraw();}
+  showHours(on);
+}
+$('ordersBtn').onclick=()=>navigateOwner(false);
+$('calBtn').onclick=()=>navigateOwner(true);
 $('hpOff').onchange=()=>{hp.allowOffHours=$('hpOff').checked;hpMark();};
 
 /* month calendar for holidays (same style as storefront) */
