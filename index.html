@@ -199,7 +199,7 @@ $('job').addEventListener('submit',e=>{
 });
 let lastOrder=null;
 $('copy').addEventListener('click',async()=>{if(!lastOrder)return;const t=['เลขออเดอร์: '+lastOrder.id,'ชื่อ: '+lastOrder.name,...lastOrder.lines,'รวม '+money(lastOrder.total)].join('\n');try{await navigator.clipboard.writeText(t);$('status').textContent='คัดลอกแล้ว';}catch{$('status').textContent='คัดลอกไม่ได้ กรุณาจดเลขออเดอร์ไว้';}});
-const ORDER_ERRORS={invalid_customer:'กรุณากรอกชื่อและเบอร์โทรให้ถูกต้อง',print_file_required:'งานปริ้นทุกรายการต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์รวมกันใหญ่เกิน 20 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
+const ORDER_ERRORS={shop_closed:'ร้านปิดรับออเดอร์อยู่ตอนนี้',invalid_customer:'กรุณากรอกชื่อและเบอร์โทรให้ถูกต้อง',print_file_required:'งานปริ้นทุกรายการต้องแนบไฟล์',invalid_file:'รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG',file_too_large:'ไฟล์รวมกันใหญ่เกิน 20 MB',invalid_a4_item:'รายการไม่ถูกต้อง กรุณาเลือกใหม่',too_many_requests:'ส่งบ่อยเกินไป กรุณารอสักครู่'};
 $('orderForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!cart.length)return;
   const btn=$('sendOrder');
