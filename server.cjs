@@ -197,7 +197,7 @@ section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding
 button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
 input{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #789488;border-radius:8px;margin:4px 0 10px}
 .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700}.pending{background:#fff2cc}.confirmed{background:#dbeafe}.paid,.delivered{background:#d1fae5}.processing{background:#fff2cc}.ready{background:#d1fae5}
-.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}.pickup{margin-top:16px;padding:14px;border-radius:12px;background:#e8f4ee;box-sizing:border-box}.pickup p{margin:0 0 12px;line-height:1.5}.pickup .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:10px 14px;box-sizing:border-box;text-align:center;line-height:1.4;border-radius:10px;white-space:normal}[hidden]{display:none!important}</style>
+.amount{font-size:1.6rem;font-weight:800;color:#00664c}.qr{display:block;width:min(100%,280px);margin:12px auto;border-radius:8px}ul{padding-left:20px}.pickup{margin-top:16px;padding:14px;border-radius:12px;background:#e8f4ee;box-sizing:border-box}.pickup p{margin:0 0 12px;line-height:1.5}.pickup .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:10px 14px;box-sizing:border-box;text-align:center;line-height:1.4;border-radius:10px;white-space:normal}.qr-save{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(100%,280px);min-height:48px;margin:10px auto 16px;padding:10px 16px;text-align:center;line-height:1.4;border-radius:10px}.price-adjust{margin:12px 0;padding:12px 14px;border-radius:10px;background:#f2f7f4}.price-adjust p{margin:2px 0}.price-adjust.discount p:last-child{font-weight:700;color:#00664c}.price-adjust.extra p:last-child{font-weight:700;color:#8a5700}[hidden]{display:none!important}</style>
 <main><h1>ติดตามออเดอร์</h1>
 <form id="f"><label for="id">เลขออเดอร์</label><input id="id" placeholder="ORD-..." autocomplete="off" required><button>ดูสถานะ</button></form>
 <p id="msg" role="status"></p><section id="box" hidden></section></main>
@@ -210,9 +210,17 @@ if(!o.ok){$('msg').textContent=o.error==='order_not_found'?'ไม่พบเ�
 history.replaceState(null,'','#'+o.orderId);const b=$('box'),t=T[o.status]||[o.status,''];b.replaceChildren();
 const h=el('h2');h.append(el('span',t[0],'badge '+o.status));b.append(h,el('p',t[1]),el('p','เลขออเดอร์ '+o.orderId));
 const ul=el('ul');for(const i of o.items)ul.append(el('li',i.label+' A4 / '+i.option+' / '+i.qty+(o.status==='pending'||o.status==='confirmed'?' = '+i.amount+' บาท':'')));b.append(ul);
-if(o.status==='confirmed'&&o.confirmedThb!=null){b.append(el('p','ยอดที่ต้องชำระ'),el('p',o.confirmedThb.toLocaleString('th-TH',{minimumFractionDigits:2})+' บาท','amount'));}
+if(o.status==='confirmed'&&o.confirmedThb!=null){
+  const fmt=n=>Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' บาท';
+  const before=Number(o.estimateThb),after=Number(o.confirmedThb);
+  if(Number.isFinite(before)&&Number.isFinite(after)&&before>0){
+    if(after<before){const box=el('div');box.className='price-adjust discount';box.append(el('p','ยอดก่อนส่วนลด '+fmt(before)),el('p','ส่วนลด −'+fmt(before-after)));b.append(box);}
+    else if(after>before){const box=el('div');box.className='price-adjust extra';box.append(el('p','ยอดเบื้องต้น '+fmt(before)),el('p','ยอดปรับเพิ่ม +'+fmt(after-before)));b.append(box);}
+  }
+  b.append(el('p','ยอดชำระสุทธิ'),el('p',fmt(after),'amount'));
+}
 else if(o.status==='pending')b.append(el('p','ยอดเบื้องต้น '+o.estimateThb+' บาท'));
-if(o.status==='confirmed'){if(o.qr){const img=el('img');img.src='/pay-qr';img.alt='QR รับเงินของร้าน';img.className='qr';const a=el('a','บันทึกรูป QR','btn');a.href='/pay-qr';a.download='pay-qr';b.append(img,a,el('p','กรอกยอดเองในแอปธนาคารให้ตรงกับยอดด้านบน และตรวจชื่อผู้รับก่อนโอน'));}else b.append(el('p','ร้านยังไม่ได้ตั้งค่า QR กรุณาติดต่อร้านทาง LINE'));}
+if(o.status==='confirmed'){if(o.qr){const img=el('img');img.src='/pay-qr';img.alt='QR รับเงินของร้าน';img.className='qr';const a=el('a','บันทึกรูป QR','btn qr-save');a.href='/pay-qr';a.download='pay-qr';b.append(img,a,el('p','กรอกยอดเองในแอปธนาคารให้ตรงกับยอดด้านบน และตรวจชื่อผู้รับก่อนโอน'));}else b.append(el('p','ร้านยังไม่ได้ตั้งค่า QR กรุณาติดต่อร้านทาง LINE'));}
 if(o.status==='ready'){const loc=el('div');loc.className='pickup';loc.append(el('p','📍 ทางเข้าอยู่ที่ร้านก๋วยเตี๋ยว'));const a=el('a','📍 นำทางมารับเอกสาร','btn');a.href='https://www.google.com/maps/dir/?api=1&destination=14.081568966432748,101.5827226143844';a.target='_blank';a.rel='noopener noreferrer';loc.append(a);b.append(loc);}
 b.hidden=false;$('msg').textContent='';}catch{$('msg').textContent='เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';}}
 $('f').addEventListener('submit',e=>{e.preventDefault();show($('id').value.trim());});
