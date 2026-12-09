@@ -254,17 +254,17 @@ tbody tr:hover{background:#fafcfb}.num{text-align:right;white-space:nowrap}
 .hp-week input[type=time]{padding:6px 8px;border:1px solid #9bb3a8;border-radius:8px;width:100%;max-width:130px}.hp-week input[type=time]:disabled{opacity:.35}
 .hp-week input[type=checkbox],.hp-sw input{width:20px;height:20px;accent-color:#00664c}
 .hp-sw{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700;flex-wrap:wrap}.hp-sw small{font-weight:400;color:#5a7268}
-.dcal{background:#1f1f1f;color:#fff;border-radius:12px;padding:12px 10px 10px;max-width:340px;margin:0 auto 10px}
+.dcal{background:#fff;color:#12332a;border:1px solid #dde8e2;border-radius:12px;padding:12px 10px 10px;max-width:340px;margin:0 auto 10px}
 .dcal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.dcal-head strong{font-size:1.05rem}
-.dcal-head button{background:transparent;color:#ccc;min-height:32px;width:32px;padding:0;justify-content:center;font-size:1.3rem}.dcal-head button:disabled{opacity:.25}
+.dcal-head button{background:transparent;color:#00664c;min-height:32px;width:32px;padding:0;justify-content:center;font-size:1.3rem}.dcal-head button:disabled{opacity:.25}
 .dcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.dcal-grid .dw{font-size:.78rem;color:#bdbdbd;padding:4px 0;letter-spacing:.5px}
-.dcal-grid button{background:transparent;color:#fff;font-weight:700;min-height:36px;padding:0;justify-content:center;border-radius:50%;aspect-ratio:1;font-size:.95rem;position:relative}
-.dcal-grid button:hover{background:#333}.dcal-grid button.out{color:#6b6b6b;font-weight:500}.dcal-grid button.past{color:#6b6b6b}
-.dcal-grid button.off{color:#9a9a9a;font-weight:500}.dcal-grid button.tdy{box-shadow:inset 0 0 0 2px #ffdb85}
+.dcal-grid .dw{font-size:.78rem;color:#5a7268;padding:4px 0;letter-spacing:.5px}
+.dcal-grid button{background:transparent;color:#12332a;font-weight:700;min-height:36px;padding:0;justify-content:center;border-radius:50%;aspect-ratio:1;font-size:.95rem;position:relative}
+.dcal-grid button:hover{background:#e8f4ee}.dcal-grid button.out{color:#b5c2bc;font-weight:500}.dcal-grid button.past{color:#b5c2bc}
+.dcal-grid button.off{color:#8a9b94;font-weight:500}.dcal-grid button.tdy{box-shadow:inset 0 0 0 2px #00664c}
 .dcal-grid button.hol{background:#d64545;color:#fff}.dcal-grid button.hol:hover{background:#e25b5b}
-.dcal-legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:.75rem;color:#bdbdbd;margin:8px 0 0}
-.dcal-legend .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-6px}.lg.hol{background:#d64545}.lg.off{background:#6b6b6b}.lg.tdy{box-shadow:inset 0 0 0 2px #ffdb85}
+.dcal-legend{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:.75rem;color:#5a7268;margin:8px 0 0}
+.dcal-legend .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:-6px}.lg.hol{background:#d64545}.lg.off{background:#b5c2bc}.lg.tdy{box-shadow:inset 0 0 0 2px #00664c}
 .hp-note{width:100%;padding:8px 10px;border:1px solid #9bb3a8;border-radius:8px}
 .hp-add{display:flex;gap:6px;flex-wrap:wrap}.hp-add input{padding:7px 8px;border:1px solid #9bb3a8;border-radius:8px}.hp-add input[type=date]{flex:0 0 160px}.hp-add #hpNote{flex:1;min-width:120px}
 .hp-hol{list-style:none;margin:12px 0 0;padding:0}.hp-hol li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #edf2ef}.hp-hol li span{flex:1}
@@ -358,7 +358,7 @@ function showHours(on){$('calBtn').setAttribute('aria-pressed',String(on));$('ho
 $('calBtn').onclick=()=>{const on=$('calBtn').getAttribute('aria-pressed')!=='true';if(!on&&hpDirty()&&!confirm('ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?'))return;if(!on&&hpDirty()){hp=JSON.parse(hpSaved);}showHours(on);};
 $('hpOff').onchange=()=>{hp.allowOffHours=$('hpOff').checked;hpMark();};
 
-/* dark month calendar for holidays */
+/* month calendar for holidays (same style as storefront) */
 const DCW=['SU','MO','TU','WE','TH','FR','SA'];let dcY,dcM;
 function dcDraw(){if(!hp)return;const G=$('dcGrid');G.replaceChildren();DCW.forEach(x=>G.append(el('div',x,'dw')));
  $('dcMonth').textContent=new Date(Date.UTC(dcY,dcM,1)).toLocaleDateString('th-TH',{month:'long',year:'numeric',timeZone:'UTC'});
