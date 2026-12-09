@@ -82,6 +82,12 @@ function createApp(env = process.env, send = fetch) {
       res.setHeader('Access-Control-Max-Age', '600');
       res.writeHead(204); return res.end();
     }
+    if (req.method === 'GET' && (path === '/favicon.png' || path === '/favicon.ico')) {
+      const icon = nodePath.join(__dirname, 'favicon.png');
+      if (!fs.existsSync(icon)) return json(404, { ok: false, error: 'favicon_not_found' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+      return fs.createReadStream(icon).pipe(res);
+    }
     if (req.method === 'GET' && path === '/health') return json(200, { ok: true });
     if (req.method === 'GET' && path === '/api/hours') {
       try { const h = await getHours(); return h ? json(200, { ok: true, ...h }) : json(200, { ok: false, error: 'hours_not_set' }); }
@@ -191,7 +197,7 @@ function createApp(env = process.env, send = fetch) {
   });
 }
 
-const TRACK_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ติดตามออเดอร์</title>
+const TRACK_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ติดตามออเดอร์</title><link rel="icon" type="image/png" href="/favicon.png">
 <style>body{margin:0;background:#f7f8f2;color:#12332a;font:16px/1.55 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:16px}
 section,form{background:#fff;border:1px solid #c9ded3;border-radius:14px;padding:16px;margin:12px 0}h1{font-size:1.4rem}
 button,.btn{font:inherit;font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-block;text-decoration:none}
@@ -227,7 +233,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();show($('id').value.trim(
 const h=decodeURIComponent(location.hash.slice(1));if(h){$('id').value=h;show(h);}
 </script></html>`;
 
-const OWNER_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เจ้าของร้าน · ร้านปริ้นดี</title>
+const OWNER_PAGE = `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เจ้าของร้าน · ร้านปริ้นดี</title><link rel="icon" type="image/png" href="/favicon.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#12332a;font:15px/1.5 system-ui,sans-serif}
 button,input{font:inherit}button{font-weight:700;background:#00664c;color:#fff;border:0;border-radius:8px;min-height:38px;padding:6px 14px;cursor:pointer}
