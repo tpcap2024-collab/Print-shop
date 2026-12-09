@@ -79,11 +79,35 @@ header,main,.hero>div{max-width:1320px}
 .service-row img{height:150px}
 }
 .service-row img{background:#f7f8f2}
+
+.open-badge{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;text-decoration:none;padding:6px 10px;border-radius:20px;white-space:nowrap}
+.open-badge.on{background:#d1fae5;color:#065f46}.open-badge.off{background:#fde2e2;color:#991b1b}
+@media(max-width:560px){.open-badge .more{display:none}.open-badge{padding:6px 8px}}
+.hours{margin-top:28px}.hours h2{font-size:1.28rem}.hours-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.cal,.week,.hol-list{background:#fff;border:1px solid #d7e4dc;border-radius:14px}.cal{padding:12px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.cal-head button{width:40px;min-height:40px;padding:0;justify-content:center;font-size:1.3rem}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal-grid .dow{font-size:.78rem;color:#5a7268;font-weight:700;padding:4px 0}
+.cal-grid button{min-height:40px;padding:0;justify-content:center;border-radius:8px;font-weight:600;font-size:.92rem}
+.cal-grid button.open{background:#e8f4ee;color:#124c3b}.cal-grid button.closed{background:#fde2e2;color:#991b1b}.cal-grid button.past{opacity:.45}
+.cal-grid button.today{outline:2px solid #00664c;outline-offset:-2px}.cal-grid button[aria-pressed=true]{background:#00664c;color:#fff}
+.cal-legend{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:.82rem;color:#5a7268;margin:10px 0 0}.dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:-6px}
+.d-open{background:#e8f4ee;border:1px solid #9bc7b3}.d-closed{background:#fde2e2;border:1px solid #f0a8a8}.d-today{border:2px solid #00664c}
+.cal-info{margin:8px 0 0;font-weight:700;min-height:1.4em}
+.week{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden}.week caption{text-align:left;font-weight:700;padding:0 0 8px}
+.week td{padding:9px 12px;border-top:1px solid #edf2ef}.week tr:first-child td{border-top:0}.week td:last-child{text-align:right}.week tr.now td{background:#e8f4ee;font-weight:700}.week .x{color:#991b1b}
+.hol-list{list-style:none;margin:12px 0 0;padding:6px 12px}.hol-list:empty{display:none}.hol-list li{padding:6px 0;border-top:1px solid #edf2ef;font-size:.9rem}.hol-list li:first-child{border-top:0}
+.closed-note{background:#fff4d6;color:#7a4d00;border-radius:10px;padding:10px 12px;font-size:.9rem;margin:0 0 12px}
+@media(max-width:720px){.hours-grid{grid-template-columns:1fr}}
 </style>
-<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
+<header><div class="brand"><img src="/favicon.png" alt="" width="40" height="40"><span><strong id="brand">ร้านปริ้นดี</strong><small id="tagline">ปริ้นออนไลน์</small></span></div><div class="head-actions"><a id="openBadge" class="open-badge" href="#hoursSec" hidden></a><a class="action light" id="trackHead" href="#" target="_blank" rel="noopener">ติดตามออเดอร์</a><a class="action" id="cartLink" href="#cart">ตะกร้า (<span id="count">0</span>)</a></div></header>
 <section class="hero"><div><div><h1>ปริ้นงานและออกแบบ</h1><p>ถ่ายเอกสาร ปริ้น เคลือบ ออกแบบโปสเตอร์ นามบัตร และสติกเกอร์</p></div><a class="action" href="#services">เลือกบริการ</a></div></section>
 <main><div class="layout"><section id="services"><h2>บริการของร้าน</h2><div id="cards"><section class="service-group" aria-labelledby="docTitle"><h3 id="docTitle">งานเอกสาร</h3><div class="cards" id="docCards"></div></section><section class="service-group" aria-labelledby="calcTitle"><h3 id="calcTitle">คำนวณราคา <small class="grp-note">ทำที่ร้าน</small></h3><div class="cards" id="calcCards"></div></section><section class="service-group" aria-labelledby="customTitle"><h3 id="customTitle">งานสั่งทำ</h3><div class="cards" id="customCards"></div></section></div></section>
-<aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้า</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ</p><ul id="items" class="cart-list"></ul><p id="total" class="cart-total" aria-live="polite" hidden></p><form id="orderForm" class="cart-form" hidden><input id="custName" autocomplete="name" maxlength="60" required placeholder="ชื่อผู้สั่ง" aria-label="ชื่อผู้สั่ง"><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" required placeholder="เบอร์โทร" aria-label="เบอร์โทรติดต่อกลับ"><button id="sendOrder" type="submit">ส่งออเดอร์</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="cart-done" hidden><p>✓ ส่งแล้ว รอร้านยืนยันยอด</p><p class="done-id" id="doneId"></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตาม / ชำระเงิน</a><button type="button" id="copy" class="light">คัดลอก</button><a id="line" class="action light" hidden target="_blank" rel="noopener noreferrer">LINE ร้าน</a></div></div></aside></div>
+<aside id="cart" aria-labelledby="cartTitle"><div class="cart-head"><h2 id="cartTitle" tabindex="-1">ตะกร้า</h2><button id="cartClose" class="light" type="button">ปิด</button></div><p id="empty">ยังไม่มีรายการ</p><ul id="items" class="cart-list"></ul><p id="total" class="cart-total" aria-live="polite" hidden></p><p id="closedNote" class="closed-note" hidden></p><form id="orderForm" class="cart-form" hidden><input id="custName" autocomplete="name" maxlength="60" required placeholder="ชื่อผู้สั่ง" aria-label="ชื่อผู้สั่ง"><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" required placeholder="เบอร์โทร" aria-label="เบอร์โทรติดต่อกลับ"><button id="sendOrder" type="submit">ส่งออเดอร์</button></form><p id="status" role="status" aria-live="polite"></p><div id="orderDone" class="cart-done" hidden><p>✓ ส่งแล้ว รอร้านยืนยันยอด</p><p class="done-id" id="doneId"></p><div class="actions"><a id="trackLink" class="action" target="_blank" rel="noopener">ติดตาม / ชำระเงิน</a><button type="button" id="copy" class="light">คัดลอก</button><a id="line" class="action light" hidden target="_blank" rel="noopener noreferrer">LINE ร้าน</a></div></div></aside></div>
+<section id="hoursSec" class="hours" aria-labelledby="hoursTitle" hidden><h2 id="hoursTitle">วันและเวลาเปิดร้าน</h2><div class="hours-grid">
+<div class="cal"><div class="cal-head"><button type="button" class="light" id="calPrev" aria-label="เดือนก่อน">‹</button><strong id="calMonth" aria-live="polite"></strong><button type="button" class="light" id="calNext" aria-label="เดือนถัดไป">›</button></div>
+<div class="cal-grid" id="calGrid"></div><p class="cal-legend"><span class="dot d-open"></span>เปิด <span class="dot d-closed"></span>ปิด <span class="dot d-today"></span>วันนี้</p><p id="calInfo" class="cal-info" aria-live="polite"></p></div>
+<div><table class="week"><caption>เวลาประจำสัปดาห์</caption><tbody id="weekRows"></tbody></table><ul id="holList" class="hol-list"></ul></div></div></section>
 </main>
 <dialog id="modal" aria-labelledby="jobTitle"><form id="job"><div class="sh-head"><button type="button" id="close" class="sh-x" aria-label="ปิด">✕</button><div><h2 id="jobTitle"></h2><small>กระดาษ A4</small></div></div><div class="sh-body"><p class="sh-label" id="optLabel">เลือกแบบ</p><div id="optButtons" class="seg" role="group" aria-labelledby="optLabel"></div><select id="option" required hidden></select><div id="lamWrap" hidden><p class="sh-label" id="lamLabel">เคลือบด้วยไหม</p><div id="lamButtons" class="seg seg3" role="group" aria-labelledby="lamLabel"></div></div><label class="sh-label" id="qtyLabel" for="qty">จำนวน</label><div class="stepper"><button type="button" id="minus" aria-label="ลดจำนวน">−</button><input id="qty" type="number" value="1" min="1" max="100000" step="1" inputmode="numeric" required><button type="button" id="plus" aria-label="เพิ่มจำนวน">+</button></div><details id="noteBox"><summary>เพิ่มหมายเหตุ (ไม่บังคับ)</summary><textarea id="note" maxlength="250" rows="2" placeholder="เช่น วันที่ต้องการรับงาน" aria-label="หมายเหตุ"></textarea></details></div><div class="sh-foot"><div class="sh-total"><small id="calc"></small><strong id="estimate" aria-live="polite"></strong></div><button type="submit" id="addCart">เพิ่มลงตะกร้า</button><button type="button" id="calcDone" class="light" hidden>ปิด</button></div><p id="calcNote" class="calc-note" hidden>นำเอกสารมาที่ร้าน ชำระที่หน้าร้าน</p></form></dialog>
 <input id="pickFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
@@ -95,6 +119,7 @@ header,main,.hero>div{max-width:1320px}
 const SHOP={name:'ร้านปริ้นดี',tagline:'ปริ้นออนไลน์',lineUrl:'https://line.me/ti/p/tx3sY6o06Z'};
 const API_URL='https://print-shop-api-4mpl.onrender.com/api/orders';
 const TRACK_URL='https://print-shop-api-4mpl.onrender.com/track';
+const HOURS_URL='https://print-shop-api-4mpl.onrender.com/api/hours';
 const ORDER_KEY='printdee_orders';
 function savedOrders(){try{const a=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(a)?a.filter(x=>/^ORD-[0-9a-f-]{36}$/.test(x)):[];}catch{return [];}}
 function setTrackHead(){const a=savedOrders();document.getElementById('trackHead').href=TRACK_URL+(a.length?'#'+encodeURIComponent(a[0]):'');}
@@ -149,7 +174,7 @@ catalog.forEach((item,i)=>{
   b.append(image,text,arrow);b.addEventListener('click',()=>openJob(i));$(i===1?'docCards':(i===0||i===2)?'calcCards':'customCards').append(b);
 });
 
-function render(){const has=cart.length>0;const total=cart.reduce((sum,item)=>sum+item.total,0);$('total').hidden=!has;$('total').replaceChildren(make('span','รวม'),make('span',money(total)));$('count').textContent=cart.length;$('mobileCount').textContent=cart.length;$('cartBar').hidden=!has;document.body.classList.toggle('has-cart',has);$('empty').hidden=has||!$('orderDone').hidden;$('orderForm').hidden=!has;$('items').replaceChildren();cart.forEach((it,i)=>{const row=make('li');const t=make('div');t.className='ci-text';t.append(make('strong',catalog[it.service][0]+(it.laminate?' + เคลือบ'+it.laminate:'')),make('small',it.option+' · '+it.qty.toLocaleString('th-TH')+' '+catalog[it.service][2]));const p=make('span',money(it.total));p.className='ci-price';const b=make('button','✕');b.type='button';b.className='ci-x';b.setAttribute('aria-label','ลบ '+catalog[it.service][0]);b.addEventListener('click',()=>{cart.splice(i,1);orderRequestId=null;render();$('status').textContent='';($('items').querySelector('button')||(cartSheet.open?$('cartClose'):$('cards').querySelector('button'))).focus()});row.append(t,p,b);if(it.service===1){const f=make('div');f.className='ci-file';if(it.file){const n=make('span','📄 '+it.file.name);n.className='ci-fname';const v=make('button','👁 ดู');v.type='button';v.className='light';v.setAttribute('aria-label','ดูตัวอย่าง '+it.file.name);v.addEventListener('click',()=>preview(it.file));const c=make('button','เปลี่ยน');c.type='button';c.className='light';c.addEventListener('click',()=>pickFor(it));f.append(n,v,c);}else{const a=make('button','📎 แนบไฟล์งาน');a.type='button';a.className='ci-attach';a.addEventListener('click',()=>pickFor(it));f.append(a,make('small','PDF/JPG/PNG ≤ 8 MB'));}row.append(f);}$('items').append(row)});}
+function render(){setTimeout(()=>HOURS&&updateOpenState());const has=cart.length>0;const total=cart.reduce((sum,item)=>sum+item.total,0);$('total').hidden=!has;$('total').replaceChildren(make('span','รวม'),make('span',money(total)));$('count').textContent=cart.length;$('mobileCount').textContent=cart.length;$('cartBar').hidden=!has;document.body.classList.toggle('has-cart',has);$('empty').hidden=has||!$('orderDone').hidden;$('orderForm').hidden=!has;$('items').replaceChildren();cart.forEach((it,i)=>{const row=make('li');const t=make('div');t.className='ci-text';t.append(make('strong',catalog[it.service][0]+(it.laminate?' + เคลือบ'+it.laminate:'')),make('small',it.option+' · '+it.qty.toLocaleString('th-TH')+' '+catalog[it.service][2]));const p=make('span',money(it.total));p.className='ci-price';const b=make('button','✕');b.type='button';b.className='ci-x';b.setAttribute('aria-label','ลบ '+catalog[it.service][0]);b.addEventListener('click',()=>{cart.splice(i,1);orderRequestId=null;render();$('status').textContent='';($('items').querySelector('button')||(cartSheet.open?$('cartClose'):$('cards').querySelector('button'))).focus()});row.append(t,p,b);if(it.service===1){const f=make('div');f.className='ci-file';if(it.file){const n=make('span','📄 '+it.file.name);n.className='ci-fname';const v=make('button','👁 ดู');v.type='button';v.className='light';v.setAttribute('aria-label','ดูตัวอย่าง '+it.file.name);v.addEventListener('click',()=>preview(it.file));const c=make('button','เปลี่ยน');c.type='button';c.className='light';c.addEventListener('click',()=>pickFor(it));f.append(n,v,c);}else{const a=make('button','📎 แนบไฟล์งาน');a.type='button';a.className='ci-attach';a.addEventListener('click',()=>pickFor(it));f.append(a,make('small','PDF/JPG/PNG ≤ 8 MB'));}row.append(f);}$('items').append(row)});}
 let pickTarget=null;
 function pickFor(it){pickTarget=it;$('pickFile').value='';$('pickFile').click();}
 $('pickFile').addEventListener('change',()=>{const f=$('pickFile').files[0];const it=pickTarget;pickTarget=null;if(!f||!it||!cart.includes(it))return;
@@ -201,5 +226,48 @@ $('orderForm').addEventListener('submit',async e=>{
 });
 for(const id of ['custName','custPhone'])$(id).addEventListener('input',()=>{orderRequestId=null;});
 setTrackHead();
+
+/* ---------- Shop hours & calendar ---------- */
+let HOURS=null,calY,calM,openNow=true;
+const DOW=['อา','จ','อ','พ','พฤ','ศ','ส'],DOWFULL=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const MON=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+function bkkNow(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{y:+p.year,m:+p.month-1,d:+p.day,min:+p.hour*60+ +p.minute};}
+const pad=n=>String(n).padStart(2,'0');const iso=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m;};
+function holidayOf(key){return (HOURS.holidays||[]).find(h=>h.date===key);}
+function dayInfo(y,m,d){const key=iso(y,m,d),h=holidayOf(key),w=HOURS.week[new Date(Date.UTC(y,m,d)).getUTCDay()];
+  if(h)return{open:false,note:h.note||'วันหยุดพิเศษ'};if(!w||!w.open)return{open:false,note:'ปิดประจำสัปดาห์'};return{open:true,from:w.from,to:w.to};}
+function nextOpening(n){for(let i=0;i<=60;i++){const dt=new Date(Date.UTC(n.y,n.m,n.d+i)),y=dt.getUTCFullYear(),m=dt.getUTCMonth(),d=dt.getUTCDate(),inf=dayInfo(y,m,d);
+  if(!inf.open)continue;if(i===0&&n.min>=toMin(inf.from))continue;
+  const when=i===0?'วันนี้':i===1?'พรุ่งนี้':'วัน'+DOWFULL[dt.getUTCDay()]+' '+d+' '+MON[m].slice(0,3)+'.';return when+' '+inf.from;}return null;}
+function updateOpenState(){if(!HOURS)return;const n=bkkNow(),t=dayInfo(n.y,n.m,n.d);
+  openNow=t.open&&n.min>=toMin(t.from)&&n.min<toMin(t.to);const b=$('openBadge');b.hidden=false;
+  const set=(c,a,m)=>{b.className='open-badge '+c;b.replaceChildren(make('span',a),make('span',m));b.lastChild.className='more';b.title=a+m;};
+  if(openNow){set('on','● เปิดอยู่',' · ปิด '+t.to);}
+  else{const nx=nextOpening(n);set('off','● ปิดอยู่',nx?' · เปิด'+nx:'');}
+  const note=$('closedNote');if(openNow){note.hidden=true;$('sendOrder').disabled=false;}
+  else{const nx=nextOpening(n);note.hidden=false;
+    if(HOURS.allowOffHours){note.textContent='ตอนนี้ร้านปิดอยู่ ส่งออเดอร์ไว้ได้ ร้านจะตรวจเมื่อเปิด'+(nx?nx:'');$('sendOrder').disabled=false;}
+    else{note.textContent='ตอนนี้ร้านปิดรับออเดอร์ เปิดรับอีกครั้ง'+(nx?nx:'');$('sendOrder').disabled=true;}}
+  drawWeek();}
+function drawWeek(){const n=bkkNow(),today=new Date(Date.UTC(n.y,n.m,n.d)).getUTCDay(),tb=$('weekRows');tb.replaceChildren();
+  [1,2,3,4,5,6,0].forEach(i=>{const w=HOURS.week[i],tr=make('tr');if(i===today)tr.className='now';const a=make('td',DOWFULL[i]),b=make('td',w&&w.open?w.from+' – '+w.to:'ปิด');if(!(w&&w.open))b.className='x';tr.append(a,b);tb.append(tr);});
+  const L=$('holList');L.replaceChildren();const key=iso(n.y,n.m,n.d);
+  (HOURS.holidays||[]).filter(h=>h.date>=key).sort((a,b)=>a.date<b.date?-1:1).slice(0,6).forEach(h=>{const[y,m,d]=h.date.split('-').map(Number);L.append(make('li','🔴 '+d+' '+MON[m-1]+' '+(y+543)+(h.note?' · '+h.note:'')));});
+  if(L.children.length)L.prepend(make('li','วันหยุดพิเศษที่จะถึง'));}
+function drawCal(){const n=bkkNow(),G=$('calGrid');G.replaceChildren();$('calMonth').textContent=MON[calM]+' '+(calY+543);
+  DOW.forEach(x=>{const e=make('div',x);e.className='dow';G.append(e);});
+  const first=new Date(Date.UTC(calY,calM,1)).getUTCDay(),days=new Date(Date.UTC(calY,calM+1,0)).getUTCDate();
+  for(let i=0;i<first;i++)G.append(make('div'));
+  const todayKey=iso(n.y,n.m,n.d);
+  for(let d=1;d<=days;d++){const key=iso(calY,calM,d),inf=dayInfo(calY,calM,d),b=make('button',String(d));b.type='button';
+    b.className=(inf.open?'open':'closed')+(key<todayKey?' past':'')+(key===todayKey?' today':'');b.setAttribute('aria-pressed','false');
+    const label=d+' '+MON[calM]+': '+(inf.open?'เปิด '+inf.from+'–'+inf.to:'ปิด ('+inf.note+')');b.setAttribute('aria-label',label);
+    b.addEventListener('click',()=>{G.querySelectorAll('button[aria-pressed=true]').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');$('calInfo').textContent=label;});G.append(b);}
+  const cur=n.y*12+n.m,v=calY*12+calM;$('calPrev').disabled=v<=cur;$('calNext').disabled=v>=cur+11;$('calInfo').textContent='';}
+$('calPrev').addEventListener('click',()=>{calM--;if(calM<0){calM=11;calY--;}drawCal();});
+$('calNext').addEventListener('click',()=>{calM++;if(calM>11){calM=0;calY++;}drawCal();});
+function validHours(h){return h&&Array.isArray(h.week)&&h.week.length===7&&h.week.every(w=>w&&(!w.open||(/^\d{2}:\d{2}$/.test(w.from)&&/^\d{2}:\d{2}$/.test(w.to))));}
+fetch(HOURS_URL).then(r=>r.json()).then(j=>{if(!j.ok||!validHours(j))return;HOURS=j;const n=bkkNow();calY=n.y;calM=n.m;$('hoursSec').hidden=false;drawCal();updateOpenState();setInterval(updateOpenState,60000);}).catch(()=>{});
 </script>
 </html>
